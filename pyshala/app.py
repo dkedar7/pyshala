@@ -173,7 +173,9 @@ class PyShala:
             )
         print(f"  Frontend: http://{self.host}:{self.port}")
         print(f"  Backend: http://{self.host}:{self.backend_port}")
-        print()
+        # Flush so the banner precedes Reflex's output even when stdout is
+        # a pipe or log file (block-buffered).
+        print(flush=True)
 
         completed = subprocess.run(
             cmd,
