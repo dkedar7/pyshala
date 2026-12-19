@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- Hidden test cases no longer reach the browser. Test inputs and expected
+  outputs used to be part of the client-synced app state; grading now reads
+  them from the lesson files on the server.
+- Student code runs with a scrubbed environment: no server environment
+  variables or secrets. `HOME` and temp dirs point to the throwaway
+  working directory.
+- Memory limit for student code (`MAX_MEMORY_MB`, default 1024; enforced with
+  `RLIMIT_AS` on Linux/macOS and the Job Object on Windows), plus a 64 MB
+  file-size cap on Linux/macOS.
+- At most `MAX_CONCURRENT_RUNS` submissions (default: CPU count) run at once;
+  the rest wait instead of overloading the server.
+- Lesson data files can no longer be written outside the working directory.
+
+### Documentation
+- New "Security and isolation" page: what PyShala enforces, what a subprocess
+  can't protect against, and how to deploy for untrusted users.
+
 ## [0.2.0] - 2026-12-19
 
 ### Fixed
