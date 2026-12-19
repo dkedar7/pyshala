@@ -29,6 +29,7 @@ class LessonLoader:
         self._modules_cache: dict[str, Module] = {}
         self._lessons_cache: dict[str, Lesson] = {}
         self.issues: list[Issue] = []
+        self.revision = 0  # bumped on every (re)load
         self._fingerprint: tuple = ()
         self._last_check = 0.0
 
@@ -70,6 +71,7 @@ class LessonLoader:
         self._fingerprint = self._compute_fingerprint()
         self._last_check = time.monotonic()
         self.issues = validate_course(self.lessons_path)
+        self.revision += 1
 
         modules = []
 

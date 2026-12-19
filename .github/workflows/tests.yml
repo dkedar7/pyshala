@@ -93,3 +93,63 @@ jobs:
       - name: Show app log
         if: always()
         run: cat "$RUNNER_TEMP/pyshala.log" || true
+
+  e2e:
+    name: browser tests (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      REFLEX_TELEMETRY_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install the wheel into a clean venv
+        run: |
+          uv build --wheel -o "$RUNNER_TEMP/dist"
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q "$RUNNER_TEMP"/dist/*.whl
+
+      - name: Start a starter course
+        run: |
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/venv/bin/pyshala" new course
+          export PYSHALA_HOME="$RUNNER_TEMP/pyshala-home"
+          nohup "$RUNNER_TEMP/venv/bin/pyshala" course > "$RUNNER_TEMP/pyshala.log" 2>&1 &
+          for i in $(seq 1 120); do
+            if curl -sf http://localhost:8000/ping > /dev/null && curl -sf http://localhost:3000 > /dev/null; then
+              echo "up after $((i * 5))s"; exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+
+      - name: Install Playwright
+        run: |
+          python -m venv "$RUNNER_TEMP/e2e"
+          "$RUNNER_TEMP/e2e/bin/pip" install -q pytest playwright
+          "$RUNNER_TEMP/e2e/bin/playwright" install --with-deps chromium
+
+      - name: Run browser tests
+        env:
+          PYSHALA_E2E_URL: http://localhost:3000
+        run: |
+          "$RUNNER_TEMP/e2e/bin/pytest" tests/e2e -v -p no:cacheprovider -o addopts="" -c /dev/null --rootdir tests/e2e
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: tests/e2e/screenshots/
+          if-no-files-found: ignore
+
+      - name: Show app log
+        if: always()
+        run: cat "$RUNNER_TEMP/pyshala.log" || true

@@ -29,7 +29,16 @@ def code_editor(
             default_value=code,
             default_language="python",
             theme=rx.cond(AppState.dark_mode, "vs-dark", "vs-light"),
-            on_change=on_change,
+            # Update state on every keystroke (so Submit grades what is on
+            # screen) and save a draft to browser storage once typing pauses.
+            on_change=[on_change, AppState.save_draft.debounce(800)],
+            options={
+                "minimap": {"enabled": False},
+                "fontSize": 14,
+                "scrollBeyondLastLine": False,
+                "automaticLayout": True,
+                "tabSize": 4,
+            },
             height=height,
             width="100%",
         ),
@@ -40,58 +49,187 @@ def code_editor(
     )
 
 
+# Ctrl/Cmd+Enter submits, Ctrl/Cmd+Shift+Enter runs. Listen in the capture
+# phase so the shortcut works while the Monaco editor has focus.
+KEYBOARD_SHORTCUTS_JS = """
+if (!window.__pyshalaShortcuts) {
+  window.__pyshalaShortcuts = true;
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      var id = e.shiftKey ? 'pyshala-run' : 'pyshala-submit';
+      var btn = document.getElementById(id);
+      if (btn && !btn.disabled) { e.preventDefault(); e.stopPropagation(); btn.click(); }
+    }
+  }, true);
+}
+"""
+
+
+def keyboard_shortcuts() -> rx.Component:
+    """Register editor keyboard shortcuts once per page load."""
+    return rx.script(KEYBOARD_SHORTCUTS_JS)
+
+
+def _muted() -> rx.Var:
+    return rx.cond(AppState.dark_mode, "#9ca3af", "#6b7280")
+
+
 def editor_toolbar(
     on_run: rx.EventHandler,
     on_reset: rx.EventHandler,
     is_running: rx.Var[bool],
 ) -> rx.Component:
-    """Create the editor toolbar with run and reset buttons.
+    """Create the editor toolbar: Run, Submit, input toggle and Reset.
 
     Args:
-        on_run: Event handler for run button.
+        on_run: Event handler for the Submit button (grades the code).
         on_reset: Event handler for reset button.
         is_running: Whether code is currently being executed.
 
     Returns:
         Toolbar component.
     """
-    return rx.hstack(
-        rx.button(
-            rx.cond(
-                is_running,
-                rx.hstack(
-                    rx.spinner(size="1"),
-                    rx.text("Running...", font_size="0.8rem"),
-                    spacing="1",
+    return rx.vstack(
+        rx.hstack(
+            rx.tooltip(
+                rx.button(
+                    rx.icon("play", size=14),
+                    rx.text("Run", font_size="0.8rem"),
+                    id="pyshala-run",
+                    on_click=AppState.run_scratch,
+                    disabled=is_running,
+                    variant="soft",
+                    color_scheme="blue",
+                    size="2",
                 ),
-                rx.hstack(
-                    rx.icon("send", size=14),
-                    rx.text("Submit", font_size="0.8rem"),
-                    spacing="1",
-                ),
+                content="Run your code without grading (Ctrl+Shift+Enter)",
             ),
-            on_click=on_run,
-            disabled=is_running,
-            color_scheme="green",
-            size="1",
-            cursor=rx.cond(is_running, "not-allowed", "pointer"),
-        ),
-        rx.button(
-            rx.hstack(
+            rx.tooltip(
+                rx.button(
+                    rx.cond(
+                        is_running,
+                        rx.spinner(size="1"),
+                        rx.icon("send", size=14),
+                    ),
+                    rx.text(rx.cond(is_running, "Running...", "Submit"), font_size="0.8rem"),
+                    id="pyshala-submit",
+                    on_click=on_run,
+                    disabled=is_running,
+                    color_scheme="green",
+                    size="2",
+                ),
+                content="Check your code against the tests (Ctrl+Enter)",
+            ),
+            rx.button(
+                rx.icon("keyboard", size=14),
+                rx.text("Input", font_size="0.8rem"),
+                on_click=AppState.toggle_stdin,
+                variant=rx.cond(AppState.show_stdin, "solid", "ghost"),
+                color_scheme="gray",
+                size="2",
+                title="Type input for your program's input() calls when you press Run",
+            ),
+            rx.spacer(),
+            rx.button(
                 rx.icon("rotate-ccw", size=14),
                 rx.text("Reset", font_size="0.8rem"),
-                spacing="1",
+                on_click=on_reset,
+                disabled=is_running,
+                variant="ghost",
+                color_scheme="gray",
+                size="2",
+                title="Replace your code with the starter code",
             ),
-            on_click=on_reset,
-            disabled=is_running,
-            variant="outline",
-            color_scheme="gray",
-            size="1",
-            color=rx.cond(AppState.dark_mode, "#d1d5db", "#374151"),
-            border_color=rx.cond(AppState.dark_mode, "#4b5563", "#9ca3af"),
+            spacing="2",
+            width="100%",
+            align="center",
+            flex_wrap="wrap",
         ),
-        spacing="2",
+        rx.cond(
+            AppState.show_stdin,
+            rx.text_area(
+                value=AppState.run_stdin,
+                on_change=AppState.set_run_stdin,
+                placeholder="Input for Run: one line per input() call",
+                font_family="monospace",
+                font_size="0.8rem",
+                rows="3",
+                width="100%",
+            ),
+        ),
         width="100%",
-        justify="start",
-        padding_y="0.5rem",
+        spacing="2",
+        padding_y="0.25rem",
+    )
+
+
+def run_output() -> rx.Component:
+    """Output of the last Run (not graded)."""
+    status_text = rx.match(
+        AppState.run_status,
+        ("ok", "Finished"),
+        ("error", "Error"),
+        ("timeout", "Timed out"),
+        ("limit", "Output limit"),
+        "",
+    )
+    status_color = rx.match(
+        AppState.run_status,
+        ("ok", "green"),
+        ("timeout", "orange"),
+        ("limit", "orange"),
+        "red",
+    )
+    return rx.cond(
+        AppState.run_status != "",
+        rx.box(
+            rx.hstack(
+                rx.icon("terminal", size=14, color=_muted()),
+                rx.text("Output", font_size="0.75rem", font_weight="600", color=_muted()),
+                rx.badge(status_text, color_scheme=status_color, size="1"),
+                rx.spacer(),
+                rx.icon_button(
+                    rx.icon("x", size=12),
+                    on_click=AppState.clear_run_output,
+                    variant="ghost",
+                    size="1",
+                    color_scheme="gray",
+                    aria_label="Close output",
+                ),
+                width="100%",
+                align="center",
+            ),
+            rx.el.pre(
+                rx.cond(
+                    (AppState.run_stdout == "") & (AppState.run_stderr == "") & (AppState.run_message == ""),
+                    "(no output)",
+                    AppState.run_stdout,
+                ),
+                rx.cond(
+                    AppState.run_stderr != "",
+                    rx.el.span(AppState.run_stderr, color=rx.cond(AppState.dark_mode, "#fca5a5", "#b91c1c")),
+                ),
+                rx.cond(
+                    AppState.run_message != "",
+                    rx.el.span(AppState.run_message, color=rx.cond(AppState.dark_mode, "#fdba74", "#c2410c")),
+                ),
+                id="pyshala-run-output",
+                white_space="pre-wrap",
+                word_break="break-word",
+                font_family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+                font_size="0.8rem",
+                max_height="240px",
+                overflow_y="auto",
+                margin="0",
+                padding="0.5rem",
+                border_radius="0.25rem",
+                background=rx.cond(AppState.dark_mode, "#0f172a", "#111827"),
+                color="#e5e7eb",
+            ),
+            width="100%",
+            padding="0.5rem",
+            border_radius="0.375rem",
+            border=rx.cond(AppState.dark_mode, "1px solid #334155", "1px solid #e5e7eb"),
+            background=rx.cond(AppState.dark_mode, "#1e293b", "white"),
+        ),
     )

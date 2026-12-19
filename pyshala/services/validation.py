@@ -32,6 +32,7 @@ DATA_FILE_KEYS = {"name", "path"}
 MODULE_KEYS = {"name", "description", "order", "lessons", "id"}
 CONFIG_KEYS = {
     "title", "subtitle", "description", "about_url", "about_text", "icon",
+    "show_solutions",
 }
 
 

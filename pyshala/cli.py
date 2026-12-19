@@ -193,14 +193,14 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     parser.add_argument(
         "--app-name",
-        default="Learn Python",
-        help="Application name displayed in the UI (default: Learn Python)",
+        default=None,
+        help="Application name shown in the UI (overrides title in config.yaml)",
     )
 
     parser.add_argument(
         "--app-description",
-        default="Interactive lessons with hands-on coding exercises and instant feedback",
-        help="Application description displayed on the home page",
+        default=None,
+        help="Description shown on the home page (overrides config.yaml)",
     )
 
     parser.add_argument(
