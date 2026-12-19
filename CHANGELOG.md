@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Object on Windows, where a venv `python.exe` launcher previously kept the
   real interpreter running).
 - A background process left behind by student code no longer stalls grading.
+- Fresh installs crashed with `ModuleNotFoundError: pydantic`: PyShala imports
+  pydantic but did not declare it, and current Reflex no longer pulls it in.
+  It is now a declared dependency.
+- `pyshala` now exits non-zero when the Reflex server fails.
 - `pyshala --version` reported 0.1.0; the version now comes from package metadata.
 
 ### Added

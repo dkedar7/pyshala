@@ -107,8 +107,8 @@ def main() -> int:
             app_name=args.app_name,
             app_description=args.app_description,
         )
-        app.run(env=args.env)
-        return 0
+        code = app.run(env=args.env)
+        return code if isinstance(code, int) else 0
     except (ValueError, RuntimeError) as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1

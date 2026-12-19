@@ -138,7 +138,7 @@ class PyShala:
             )
         return workspace
 
-    def run(self, env: Optional[str] = None) -> None:
+    def run(self, env: Optional[str] = None) -> int:
         """Run the PyShala application.
 
         This starts the Reflex development server. For production deployments,
@@ -146,6 +146,9 @@ class PyShala:
 
         Args:
             env: Environment mode ('dev' or 'prod'). Defaults to 'dev'.
+
+        Returns:
+            The Reflex server's exit code (non-zero if it failed to start).
         """
         env_vars = self._setup_environment()
         workspace = self._prepare_workspace()
@@ -172,11 +175,12 @@ class PyShala:
         print(f"  Backend: http://{self.host}:{self.backend_port}")
         print()
 
-        subprocess.run(
+        completed = subprocess.run(
             cmd,
             cwd=workspace,
             env=env_vars,
         )
+        return completed.returncode
 
     def export(self, output_dir: str = "./build") -> None:
         """Export the application for production deployment.

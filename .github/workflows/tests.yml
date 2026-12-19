@@ -73,7 +73,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/empty" && cd "$RUNNER_TEMP/empty"
           export PYSHALA_HOME="$RUNNER_TEMP/pyshala-home"
           "$RUNNER_TEMP/venv/bin/pyshala" > "$RUNNER_TEMP/pyshala.log" 2>&1 &
+          pid=$!
           for i in $(seq 1 120); do
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo "pyshala exited before serving"
+              exit 1
+            fi
             if curl -sf http://localhost:8000/ping > /dev/null \
                && curl -sf http://localhost:3000 > /dev/null; then
               echo "PyShala is up after $((i * 5))s"

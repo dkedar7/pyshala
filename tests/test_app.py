@@ -230,3 +230,49 @@ class TestPackaging:
         assert wheel["force-include"]["lessons"] == "pyshala/sample_lessons"
         for src in wheel["force-include"]:
             assert (root / src).exists(), src
+
+
+class TestRunExitCode:
+    def test_run_returns_reflex_exit_code(self, tmp_path, monkeypatch):
+        """Regression: a Reflex crash must not look like a clean exit."""
+        from unittest.mock import MagicMock, patch
+
+        lessons = tmp_path / "lessons"
+        lessons.mkdir()
+        app = PyShala(lessons_path=str(lessons))
+        monkeypatch.setattr(app, "_prepare_workspace", lambda: tmp_path)
+        with patch("pyshala.app.subprocess.run", return_value=MagicMock(returncode=3)):
+            assert app.run() == 3
+
+    def test_declared_dependencies_cover_imports(self):
+        """Regression: pydantic was imported but not declared (fresh installs crashed)."""
+        try:
+            import tomllib
+        except ModuleNotFoundError:
+            pytest.skip("tomllib needs Python 3.11+")
+        import ast
+        import re
+        import sys as _sys
+
+        root = Path(__file__).resolve().parent.parent
+        data = tomllib.loads((root / "pyproject.toml").read_text())
+        declared = {
+            re.split(r"[<>=!\[ ;]", dep, maxsplit=1)[0].lower().replace("-", "_")
+            for dep in data["project"]["dependencies"]
+        }
+        import_names = {"pyyaml": "yaml"}
+        provided = {import_names.get(d, d) for d in declared}
+        third_party = set()
+        for path in (root / "pyshala").rglob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.Import):
+                    names = [a.name for a in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    names = [node.module]
+                else:
+                    continue
+                for name in names:
+                    top = name.split(".")[0]
+                    if top not in _sys.stdlib_module_names and top != "pyshala":
+                        third_party.add(top)
+        assert third_party <= provided, third_party - provided
