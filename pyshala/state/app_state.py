@@ -91,7 +91,9 @@ class AppState(rx.State):
     current_lesson_order: int = 0
     current_lesson_index: int = 0
     current_lesson_total: int = 0
-    current_lesson_test_cases: list[TestCaseInfo] = []
+    # Only the count is client-visible: test inputs and expected outputs stay
+    # on the server so hidden tests stay hidden.
+    current_lesson_test_count: int = 0
 
     # Progress tracking
     completed_lessons: list[str] = []
@@ -236,15 +238,7 @@ class AppState(rx.State):
             self.current_lesson_order = lesson.order
             self.current_lesson_index = lesson_index
             self.current_lesson_total = len(module.lessons)
-            self.current_lesson_test_cases = [
-                TestCaseInfo(
-                    stdin=tc.stdin,
-                    expected_output=tc.expected_output,
-                    description=tc.description,
-                    hidden=tc.hidden,
-                )
-                for tc in lesson.test_cases
-            ]
+            self.current_lesson_test_count = len(lesson.test_cases)
 
             # Set module details
             self.current_module_id = module.id
@@ -415,27 +409,21 @@ class AppState(rx.State):
                 return
             self.is_running = True
             self.test_results = []
-            # Capture values needed for the API call
             module_id = self.current_module_id
             lesson_id = self.current_lesson_id
             code = self.current_code
-            test_cases_dict = [
-                {
-                    "stdin": tc.stdin,
-                    "expected_output": tc.expected_output,
-                    "description": tc.description,
-                    "hidden": tc.hidden,
-                }
-                for tc in self.current_lesson_test_cases
-            ]
 
         try:
             executor = get_local_executor()
             loader = get_lesson_loader()
 
-            # Get lesson for data files
+            # Test cases come from the server-side lesson, never from client
+            # state, so hidden tests cannot be read or tampered with.
             lesson = loader.get_lesson(module_id, lesson_id)
-            data_files = lesson.data_files if lesson else []
+            if lesson is None:
+                raise LookupError(f"Lesson not found: {module_id}/{lesson_id}")
+            data_files = lesson.data_files
+            test_cases_dict = [tc.to_dict() for tc in lesson.test_cases]
 
             # Run tests (this is the async operation outside state lock)
             results = await executor.run_tests(

@@ -89,6 +89,7 @@ nav:
   - Deployment:
       - Docker: deployment/docker.md
       - Cloud: deployment/cloud.md
+      - Security: deployment/security.md
   - llms.txt: llms.txt
 
 copyright: Copyright &copy; 2026 Kedar Dabhadkar

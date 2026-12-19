@@ -16,6 +16,22 @@ from ..models.lesson import DataFile
 # memory before the time limit kicks in.
 DEFAULT_MAX_OUTPUT_BYTES = 1_000_000
 
+# Default memory cap for student code (MB). Generous enough for numpy/pandas
+# imports, small enough that one submission cannot take the server down.
+DEFAULT_MAX_MEMORY_MB = 1024
+
+# Largest file student code may write (bytes, POSIX only).
+_MAX_FILE_BYTES = 64 * 1024 * 1024
+
+# Environment variables passed through to student code. Everything else,
+# including any secrets in the server's environment, is withheld.
+_ENV_ALLOWLIST = (
+    "PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ",
+    # Windows: needed for the interpreter, sockets and temp files to work.
+    "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT",
+    "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE",
+)
+
 # How long to keep draining pipes after the student process exits. Leftover
 # background processes may hold the pipes open; they are killed afterwards.
 _DRAIN_GRACE_SECONDS = 2.0
@@ -141,7 +157,9 @@ class _WindowsJob:
         self._k32 = kernel32
 
     @classmethod
-    def create(cls, pid: int) -> Optional["_WindowsJob"]:
+    def create(
+        cls, pid: int, memory_limit_bytes: int = 0
+    ) -> Optional["_WindowsJob"]:
         if os.name != "nt":
             return None
         try:
@@ -197,7 +215,11 @@ class _WindowsJob:
             if not job:
                 return None
             info = _Extended()
-            info.BasicLimitInformation.LimitFlags = 0x2000  # KILL_ON_JOB_CLOSE
+            flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            if memory_limit_bytes > 0:
+                flags |= 0x0200  # JOB_OBJECT_LIMIT_JOB_MEMORY
+                info.JobMemoryLimit = memory_limit_bytes
+            info.BasicLimitInformation.LimitFlags = flags
             ok = k32.SetInformationJobObject(
                 job, 9, ctypes.byref(info), ctypes.sizeof(info)
             )
@@ -265,6 +287,8 @@ class LocalExecutor:
         timeout: float = 10.0,
         python_path: Optional[str] = None,
         max_output_bytes: Optional[int] = None,
+        max_memory_mb: Optional[int] = None,
+        max_concurrent: Optional[int] = None,
     ):
         """Initialize the local executor.
 
@@ -275,6 +299,10 @@ class LocalExecutor:
                 interpreter.
             max_output_bytes: Maximum captured bytes per output stream.
                 Defaults to ``MAX_OUTPUT_BYTES`` or 1,000,000.
+            max_memory_mb: Memory cap for student code in MB; 0 disables it.
+                Defaults to ``MAX_MEMORY_MB`` or 1024.
+            max_concurrent: Most submissions run at once; the rest wait.
+                Defaults to ``MAX_CONCURRENT_RUNS`` or the CPU count.
         """
         self.timeout = float(os.getenv("MAX_EXECUTION_TIME", str(timeout)))
         self.python_path = (
@@ -285,6 +313,69 @@ class LocalExecutor:
                 os.getenv("MAX_OUTPUT_BYTES", str(DEFAULT_MAX_OUTPUT_BYTES))
             )
         self.max_output_bytes = max_output_bytes
+        if max_memory_mb is None:
+            max_memory_mb = int(
+                os.getenv("MAX_MEMORY_MB", str(DEFAULT_MAX_MEMORY_MB))
+            )
+        self.max_memory_mb = max_memory_mb
+        if max_concurrent is None:
+            max_concurrent = int(
+                os.getenv("MAX_CONCURRENT_RUNS", str(os.cpu_count() or 2))
+            )
+        self.max_concurrent = max(1, max_concurrent)
+        self._semaphore: Optional[asyncio.Semaphore] = None
+        self._semaphore_loop: Optional[asyncio.AbstractEventLoop] = None
+
+    def _get_semaphore(self) -> asyncio.Semaphore:
+        """Per-event-loop semaphore limiting concurrent runs."""
+        loop = asyncio.get_running_loop()
+        if self._semaphore is None or self._semaphore_loop is not loop:
+            self._semaphore = asyncio.Semaphore(self.max_concurrent)
+            self._semaphore_loop = loop
+        return self._semaphore
+
+    def _child_env(self, workdir: str) -> dict[str, str]:
+        """Minimal environment for student code: no server secrets."""
+        env = {k: os.environ[k] for k in _ENV_ALLOWLIST if k in os.environ}
+        env.update(
+            {
+                "HOME": workdir,
+                "USERPROFILE": workdir,
+                "TMPDIR": workdir,
+                "TEMP": workdir,
+                "TMP": workdir,
+                "PYTHONIOENCODING": "utf-8",
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "PYTHONUNBUFFERED": "1",
+                "MPLBACKEND": "Agg",
+            }
+        )
+        return env
+
+    def _posix_limits(self):
+        """Return a preexec function applying resource limits (POSIX)."""
+        if os.name == "nt":
+            return None
+        memory_bytes = self.max_memory_mb * 1024 * 1024
+
+        def apply_limits() -> None:  # runs in the child before exec
+            import resource
+
+            def cap(which: int, value: int) -> None:
+                try:
+                    _soft, hard = resource.getrlimit(which)
+                    if hard != resource.RLIM_INFINITY:
+                        value = min(value, hard)
+                    resource.setrlimit(which, (value, hard))
+                except (ValueError, OSError):
+                    pass
+
+            if memory_bytes > 0:
+                cap(resource.RLIMIT_AS, memory_bytes)
+            cap(resource.RLIMIT_FSIZE, _MAX_FILE_BYTES)
+            cap(resource.RLIMIT_CORE, 0)
+
+        return apply_limits
 
     async def execute(
         self,
@@ -316,7 +407,18 @@ class LocalExecutor:
             if data_files:
                 for df in data_files:
                     if df.content:
-                        file_path = os.path.join(tmpdir, df.name)
+                        file_path = os.path.realpath(
+                            os.path.join(tmpdir, df.name)
+                        )
+                        root = os.path.realpath(tmpdir)
+                        if os.path.commonpath([root, file_path]) != root:
+                            return ExecutionResult(
+                                stderr=(
+                                    f"Data file name {df.name!r} points "
+                                    "outside the lesson's working directory."
+                                ),
+                                return_code=-1,
+                            )
                         # Ensure parent directory exists (for nested paths like "data/file.csv")
                         file_dir = os.path.dirname(file_path)
                         if file_dir:
@@ -326,7 +428,8 @@ class LocalExecutor:
                             f.write(df.content)
 
             try:
-                return await self._run(script_path, stdin, tmpdir)
+                async with self._get_semaphore():
+                    return await self._run(script_path, stdin, tmpdir)
             except Exception as e:
                 return ExecutionResult(
                     stderr=str(e),
@@ -343,8 +446,10 @@ class LocalExecutor:
         else:
             group_kwargs["start_new_session"] = True
 
-        env = os.environ.copy()
-        env.setdefault("PYTHONIOENCODING", "utf-8")
+        env = self._child_env(cwd)
+        preexec = self._posix_limits()
+        if preexec is not None:
+            group_kwargs["preexec_fn"] = preexec
 
         process = await asyncio.create_subprocess_exec(
             self.python_path,
@@ -356,7 +461,9 @@ class LocalExecutor:
             env=env,
             **group_kwargs,
         )
-        job = _WindowsJob.create(process.pid)
+        job = _WindowsJob.create(
+            process.pid, memory_limit_bytes=self.max_memory_mb * 1024 * 1024
+        )
 
         overflow = asyncio.Event()
         out_buf = bytearray()
