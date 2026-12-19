@@ -601,6 +601,11 @@ class LocalExecutor:
                     and not exec_result.output_limit_exceeded
                 ):
                     error_message = describe_check_failure(exec_result.stderr)
+                    if hidden:
+                        # Don't reveal the hidden check's code or values.
+                        last = exec_result.stderr.strip().splitlines()[-1:] or [""]
+                        kind = last[0].split(":", 1)[0].strip() or "Error"
+                        error_message = f"A hidden test failed ({kind})."
                 else:
                     error_message = exec_result.error_message
 

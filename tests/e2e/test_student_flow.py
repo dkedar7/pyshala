@@ -33,6 +33,8 @@ def test_solve_lesson_end_to_end(page: Page, base_url: str, shots):
     page.goto(f"{base_url}/lesson/01_first_steps/01_hello")
     wait_ready(page)
     expect(page.locator("#pyshala-instructions")).to_contain_text("Hello, World")
+    # Course title from config.yaml, even when opening a lesson link directly
+    expect(page.get_by_text("My Python Course").first).to_be_visible()
     page.screenshot(path=shots / "lesson.png")
 
     # Run without grading
@@ -81,7 +83,7 @@ def test_check_tests_and_hidden_tests(page: Page, base_url: str):
     # Hidden tests and unrevealed solutions never reach the browser.
     frames = "\n".join(page.ws_frames)  # type: ignore[attr-defined]
     assert "add(2.5, 0.5)" not in frames
-    assert "return a + b" not in frames.replace("def add(a, b):\\n    return a + b", "")
+    assert '"revealed_solution_rx_state_":"def' not in frames
 
 
 def test_quiz(page: Page, base_url: str, shots):

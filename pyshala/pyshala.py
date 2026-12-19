@@ -39,5 +39,5 @@ app.add_page(
     lesson_page,
     route="/lesson/[module_id]/[lesson_id]",
     title=f"Lesson - {APP_NAME}",
-    on_load=[AppState.load_lesson_from_route, AppState.load_progress],
+    on_load=[AppState.load_config, AppState.load_lesson_from_route],
 )

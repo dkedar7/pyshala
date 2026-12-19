@@ -242,3 +242,15 @@ def test_validate_fails_on_wrong_solution(tmp_path, capsys):
 def test_validate_exit_code_on_errors(tmp_path, capsys):
     root = course(tmp_path, "type: lecture\n")
     assert main(["validate", str(root)]) == 1
+
+
+async def test_hidden_check_failure_does_not_reveal_its_code():
+    ex = LocalExecutor(timeout=10)
+    results = await ex.run_tests(
+        "def add(a, b):\n    return a + b\n",
+        [{"hidden": True, "check": "secret_value = 12345\nassert add('x', 1) == secret_value"}],
+    )
+    msg = results.test_results[0].error_message
+    assert not results.all_passed
+    assert "secret_value" not in msg and "12345" not in msg
+    assert msg == "A hidden test failed (TypeError)."

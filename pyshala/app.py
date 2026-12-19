@@ -167,6 +167,7 @@ class PyShala:
             sys.executable, "-m", "reflex", "run",
             "--frontend-port", str(self.port),
             "--backend-port", str(self.backend_port),
+            "--backend-host", self.host,
             "--loglevel", self.loglevel,
         ]
 

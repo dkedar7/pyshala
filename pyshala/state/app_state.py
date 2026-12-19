@@ -516,6 +516,7 @@ class AppState(rx.State):
 
         results = {}
         correct_count = 0
+        reveal_answers = get_app_config().show_solutions != "never"
         for question in lesson.questions:
             user_answer = self.quiz_responses.get(question.id, [])
             if question.type == "mcq":
@@ -529,7 +530,7 @@ class AppState(rx.State):
                 question_id=question.id,
                 correct=is_correct,
                 user_answer=user_answer,
-                correct_answer=question.correct,
+                correct_answer=question.correct if reveal_answers else [],
             )
 
         self.quiz_results = results

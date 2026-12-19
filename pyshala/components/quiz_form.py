@@ -162,10 +162,13 @@ def result_feedback(question_id: rx.Var[str]) -> rx.Component:
                     spacing="1",
                     align="center",
                 ),
-                rx.text(
-                    "Correct answer: " + result.correct_answer.join(", "),
-                    color=rx.cond(AppState.dark_mode, "#9ca3af", "#6b7280"),
-                    font_size="0.75rem",
+                rx.cond(
+                    result.correct_answer.length() > 0,
+                    rx.text(
+                        "Correct answer: " + result.correct_answer.join(", "),
+                        color=rx.cond(AppState.dark_mode, "#9ca3af", "#6b7280"),
+                        font_size="0.75rem",
+                    ),
                 ),
                 padding="0.5rem",
                 background=rx.cond(AppState.dark_mode, "#7f1d1d", "#fef2f2"),
