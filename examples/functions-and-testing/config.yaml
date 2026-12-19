@@ -1,0 +1,5 @@
+title: "Functions and Testing"
+subtitle: "Write functions that pass real tests"
+description: "Learn to write small, reliable Python functions. Every exercise is graded by assertion tests that call your code directly and tell you exactly what went wrong."
+icon: "function-square"
+show_solutions: after_attempt

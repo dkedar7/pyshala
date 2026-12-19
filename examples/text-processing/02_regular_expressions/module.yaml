@@ -1,0 +1,6 @@
+name: "Regular Expressions"
+description: "Find and validate patterns with the re module."
+order: 2
+lessons:
+  - 01_hashtags.yaml
+  - 02_usernames.yaml

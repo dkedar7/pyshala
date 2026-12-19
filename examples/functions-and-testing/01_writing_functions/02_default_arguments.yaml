@@ -1,0 +1,95 @@
+title: "Default Arguments"
+description: "Make parameters optional with default values"
+
+instructions: |
+  # Default Arguments
+
+  A parameter can have a **default value**. If the caller leaves that
+  argument out, the default is used:
+
+  ```python
+  def power(base, exponent=2):
+      return base ** exponent
+
+  power(5)      # 25  (exponent defaults to 2)
+  power(2, 10)  # 1024
+  power(2, exponent=3)  # 8  (passed by name)
+  ```
+
+  Parameters with defaults must come **after** the ones without.
+
+  ## Your task
+
+  Write `greet(name, greeting="Hello", punctuation="!")` that **returns** a
+  greeting string:
+
+  | Call | Returns |
+  |------|---------|
+  | `greet("Ada")` | `"Hello, Ada!"` |
+  | `greet("Grace", "Welcome")` | `"Welcome, Grace!"` |
+  | `greet("Alan", punctuation=".")` | `"Hello, Alan."` |
+
+  Watch the details: a comma and a space after the greeting, and no space
+  before the punctuation.
+
+starter_code: |
+  def greet(name):
+      # Add the greeting and punctuation parameters with their defaults,
+      # then return the greeting string.
+      pass
+
+
+  print(greet("Ada"))
+
+solution: |
+  def greet(name, greeting="Hello", punctuation="!"):
+      return f"{greeting}, {name}{punctuation}"
+
+
+  print(greet("Ada"))
+
+hints:
+  - 'Give the new parameters default values in the def line: greeting="Hello".'
+  - 'An f-string builds the result neatly: f"{greeting}, {name}{punctuation}"'
+
+test_cases:
+  - description: "greet(\"Ada\") uses both defaults"
+    check: |
+      result = greet("Ada")
+      assert result == "Hello, Ada!", f'greet("Ada") returned {result!r}, expected "Hello, Ada!"'
+
+  - description: "A custom greeting replaces the default"
+    check: |
+      try:
+          result = greet("Grace", "Welcome")
+      except TypeError:
+          raise AssertionError(
+              'greet("Grace", "Welcome") raised TypeError. '
+              "Does greet accept a greeting parameter?"
+          )
+      assert result == "Welcome, Grace!", (
+          f'greet("Grace", "Welcome") returned {result!r}, expected "Welcome, Grace!"'
+      )
+
+  - description: "punctuation can be passed by name"
+    check: |
+      try:
+          result = greet("Alan", punctuation=".")
+      except TypeError:
+          raise AssertionError(
+              'greet("Alan", punctuation=".") raised TypeError. '
+              "Is the parameter named exactly punctuation?"
+          )
+      assert result == "Hello, Alan.", (
+          f'greet("Alan", punctuation=".") returned {result!r}, expected "Hello, Alan."'
+      )
+
+  - description: "Hidden: all three arguments together"
+    hidden: true
+    check: |
+      result = greet("Katherine", "Good morning", "?")
+      assert result == "Good morning, Katherine?", (
+          f'greet("Katherine", "Good morning", "?") returned {result!r}'
+      )
+      result = greet(greeting="Hi", name="Linus")
+      assert result == "Hi, Linus!", f'greet(greeting="Hi", name="Linus") returned {result!r}'

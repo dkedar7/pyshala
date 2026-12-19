@@ -1,0 +1,123 @@
+title: "Validate Usernames"
+description: "Check a whole string against a pattern with re.fullmatch"
+
+instructions: |
+  # Validate Usernames
+
+  `re.fullmatch(pattern, text)` succeeds only if the **whole** text matches
+  the pattern. It returns a match object, or `None` if it fails:
+
+  ```python
+  import re
+
+  re.fullmatch(r"\d{3}", "123")    # match
+  re.fullmatch(r"\d{3}", "1234")   # None (too long)
+  ```
+
+  Square brackets list the characters allowed at one position, and `{m,n}`
+  repeats the thing before it between `m` and `n` times:
+
+  ```python
+  r"[a-z]"         # one lowercase letter
+  r"[a-z0-9_]{2,5}"  # 2 to 5 lowercase letters, digits or underscores
+  ```
+
+  ## Your task
+
+  Read a username with `input()`. It is valid if it:
+
+  - is 3 to 16 characters long,
+  - starts with a lowercase letter,
+  - contains only lowercase letters, digits and underscores.
+
+  Print `Valid` if it is, otherwise `Invalid:` followed by a short reason in
+  your own words:
+
+  ```text
+  Input:   ada_lovelace     Output:  Valid
+  Input:   9lives           Output:  Invalid: must start with a letter
+  ```
+
+  One regular expression with `re.fullmatch` can check all three rules.
+
+  ## About the tests
+
+  What's graded here is your pattern, not your wording, so the tests are
+  relaxed in two ways:
+
+  - **`match: regex`**: the "Invalid" tests accept the pattern `Invalid.*`,
+    so any reason (or none) after `Invalid` passes.
+  - **`ignore_case`**: `Valid`, `valid` and `VALID` are all fine.
+
+  Print only that one line: a regex test still has to match your *whole*
+  output.
+
+starter_code: |
+  import re
+
+  username = input()
+
+  # Check username against the rules and print Valid or Invalid: <reason>
+
+solution: |
+  import re
+
+  username = input()
+
+  if re.fullmatch(r"[a-z][a-z0-9_]{2,15}", username):
+      print("Valid")
+  elif not 3 <= len(username) <= 16:
+      print("Invalid: must be 3 to 16 characters long")
+  elif not username[0].islower():
+      print("Invalid: must start with a lowercase letter")
+  else:
+      print("Invalid: only lowercase letters, digits and underscores are allowed")
+
+hints:
+  - "Start the pattern with [a-z] for the first character."
+  - "The other characters come from [a-z0-9_]; since the first one is already used, repeat it {2,15} times."
+  - "if re.fullmatch(r\"[a-z][a-z0-9_]{2,15}\", username): print(\"Valid\")"
+
+test_cases:
+  - description: "Accepts a valid username"
+    stdin: "ada_lovelace"
+    expected_output: "Valid"
+    ignore_case: true
+
+  - description: "Rejects a name that starts with a digit"
+    stdin: "9lives"
+    expected_output: "Invalid.*"
+    match: regex
+    ignore_case: true
+
+  - description: "Rejects a name that is too short"
+    stdin: "ab"
+    expected_output: "Invalid.*"
+    match: regex
+    ignore_case: true
+
+  - description: "Hidden: rejects capitals and spaces"
+    hidden: true
+    stdin: "Grace Hopper"
+    expected_output: "Invalid.*"
+    match: regex
+    ignore_case: true
+
+  - description: "Hidden: rejects a 17-character name"
+    hidden: true
+    stdin: "abcdefghijklmnopq"
+    expected_output: "Invalid.*"
+    match: regex
+    ignore_case: true
+
+  - description: "Hidden: accepts a 3-character name"
+    hidden: true
+    stdin: "x_1"
+    expected_output: "Valid"
+    ignore_case: true
+
+  - description: "Hidden: accepts a 16-character name"
+    hidden: true
+    stdin: "abcdefghijklmnop"
+    expected_output: "Valid"
+    ignore_case: true

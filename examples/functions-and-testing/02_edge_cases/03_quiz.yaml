@@ -1,0 +1,56 @@
+title: "Functions Quiz"
+description: "Check your understanding of functions"
+type: quiz
+
+instructions: |
+  # Functions Quiz
+
+  A few quick questions about what you practised in this course.
+  Answer them all, then press **Submit**.
+
+questions:
+  - id: q1
+    type: mcq
+    text: "What does a function return if it has no `return` statement?"
+    options:
+      - id: a
+        text: "`0`"
+      - id: b
+        text: "An empty string `\"\"`"
+      - id: c
+        text: "`None`"
+      - id: d
+        text: "It raises an error"
+    correct: c
+
+  - id: q2
+    type: mcq
+    text: "Given `def greet(name, greeting=\"Hello\"):`, which calls are valid? (select all that apply)"
+    multi_select: true
+    options:
+      - id: a
+        text: "`greet(\"Ada\")`"
+      - id: b
+        text: "`greet(\"Ada\", \"Hi\")`"
+      - id: c
+        text: "`greet()`"
+      - id: d
+        text: "`greet(greeting=\"Hi\", name=\"Ada\")`"
+    correct: [a, b, d]
+
+  - id: q3
+    type: mcq
+    text: "Which of these is the best edge case to test for `running_total(numbers)`?"
+    options:
+      - id: a
+        text: "`[1, 2, 3]`"
+      - id: b
+        text: "`[]` (an empty list)"
+      - id: c
+        text: "`[4, 5, 6]`"
+    correct: b
+
+  - id: q4
+    type: text
+    text: "Which Python keyword checks a condition in a test and fails with a message if it is false?"
+    correct: [assert]

@@ -1,0 +1,97 @@
+title: "Fast Fibonacci"
+description: "Beat a time limit with memoization"
+
+# Each test run must finish within 3 seconds (the default is 10).
+timeout: 3
+
+instructions: |
+  # Fast Fibonacci
+
+  The Fibonacci numbers start `0, 1` and each next number is the sum of the
+  two before it: `0, 1, 1, 2, 3, 5, 8, 13, ...`
+
+  The recursive definition is short, and the starter code uses it:
+
+  ```python
+  def fibonacci(n):
+      if n < 2:
+          return n
+      return fibonacci(n - 1) + fibonacci(n - 2)
+  ```
+
+  It is also **very slow**. `fibonacci(5)` computes `fibonacci(3)` twice,
+  `fibonacci(2)` three times, and so on. The work roughly doubles with each
+  step: `fibonacci(35)` makes about 30 million calls, and `fibonacci(40)`
+  over 300 million.
+
+  ## Memoization
+
+  **Memoization** means remembering answers you have already computed. The
+  standard library does it for you:
+
+  ```python
+  from functools import lru_cache
+
+  @lru_cache(maxsize=None)
+  def slow_function(n):
+      ...
+  ```
+
+  Now each `fibonacci(k)` is computed once, and repeated calls are instant.
+  (A dictionary of saved results, or a simple loop, works too.)
+
+  ## Your task
+
+  Make `fibonacci(n)` fast. Press **Run** first: even `fibonacci(30)`
+  takes a noticeable moment with the starter code.
+
+  **This lesson has a 3-second time limit per test** (instead of the usual
+  10). The tests call `fibonacci(35)`, `fibonacci(40)` and larger, so the
+  starter code runs out of time, and a memoized version finishes in well
+  under a second.
+
+starter_code: |
+  def fibonacci(n):
+      if n < 2:
+          return n
+      return fibonacci(n - 1) + fibonacci(n - 2)
+
+
+  print(fibonacci(30))
+
+solution: |
+  from functools import lru_cache
+
+
+  @lru_cache(maxsize=None)
+  def fibonacci(n):
+      if n < 2:
+          return n
+      return fibonacci(n - 1) + fibonacci(n - 2)
+
+
+  print(fibonacci(30))
+
+hints:
+  - "The recursive logic is already correct; it just repeats the same work. Save results instead of recomputing them."
+  - "Add `from functools import lru_cache` at the top and put `@lru_cache(maxsize=None)` on the line above `def fibonacci`."
+
+test_cases:
+  - description: "Small values are correct"
+    check: |
+      expected = [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]
+      result = [fibonacci(n) for n in range(10)]
+      assert result == expected, f"fibonacci(0..9) gave {result}, expected {expected}"
+
+  - description: "fibonacci(35) and fibonacci(40) finish within 3 seconds"
+    check: |
+      result = fibonacci(35)
+      assert result == 9227465, f"fibonacci(35) returned {result!r}, expected 9227465"
+      result = fibonacci(40)
+      assert result == 102334155, f"fibonacci(40) returned {result!r}, expected 102334155"
+
+  - description: "Hidden: fibonacci(90) is fast and exact"
+    hidden: true
+    check: |
+      result = fibonacci(90)
+      assert result == 2880067194370816120, f"fibonacci(90) returned {result!r}"

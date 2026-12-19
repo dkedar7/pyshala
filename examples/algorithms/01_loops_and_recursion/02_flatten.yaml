@@ -1,0 +1,93 @@
+title: "Flatten a Nested List"
+description: "Solve a problem with recursion"
+
+instructions: |
+  # Flatten a Nested List
+
+  A **recursive** function calls itself on a smaller piece of the problem.
+  Every recursive function needs:
+
+  1. a **base case** it can answer directly, and
+  2. a **recursive case** that hands a smaller problem back to itself.
+
+  ```python
+  def total(numbers):
+      if not numbers:                          # base case: empty list
+          return 0
+      return numbers[0] + total(numbers[1:])   # recursive case
+  ```
+
+  Recursion shines on data that contains smaller copies of itself, like
+  lists inside lists. `isinstance(x, list)` tells you whether `x` is a list.
+
+  ## Your task
+
+  Write `flatten(nested)` that returns a new, flat list of all the
+  non-list items in `nested`, in order, no matter how deeply they are
+  nested:
+
+  ```python
+  flatten([1, [2, 3], [4, [5, [6]]]])   # [1, 2, 3, 4, 5, 6]
+  flatten(["a", ["b"], []])             # ['a', 'b']
+  flatten([])                           # []
+  ```
+
+  Don't change the list you are given.
+
+starter_code: |
+  def flatten(nested):
+      # Replace pass with your code
+      pass
+
+
+  print(flatten([1, [2, 3], [4, [5, [6]]]]))
+
+solution: |
+  def flatten(nested):
+      flat = []
+      for item in nested:
+          if isinstance(item, list):
+              flat.extend(flatten(item))
+          else:
+              flat.append(item)
+      return flat
+
+
+  print(flatten([1, [2, 3], [4, [5, [6]]]]))
+
+hints:
+  - "Loop over the items. A non-list item goes straight into the result list."
+  - "When an item is itself a list, call flatten(item) on it: that gives you a flat list to add."
+  - "Use result.extend(flatten(item)) for lists and result.append(item) for everything else."
+
+test_cases:
+  - description: "Flattens one level of nesting"
+    check: |
+      result = flatten([1, [2, 3], 4])
+      assert result == [1, 2, 3, 4], f"flatten([1, [2, 3], 4]) returned {result!r}, expected [1, 2, 3, 4]"
+
+  - description: "Flattens any depth"
+    check: |
+      result = flatten([1, [2, 3], [4, [5, [6]]]])
+      assert result == [1, 2, 3, 4, 5, 6], (
+          f"flatten([1, [2, 3], [4, [5, [6]]]]) returned {result!r}, expected [1, 2, 3, 4, 5, 6]. "
+          "Are you calling flatten on the inner lists?"
+      )
+
+  - description: "Empty lists disappear"
+    check: |
+      assert flatten([]) == [], f"flatten([]) returned {flatten([])!r}, expected []"
+      result = flatten([[], [[]], 7])
+      assert result == [7], f"flatten([[], [[]], 7]) returned {result!r}, expected [7]"
+
+  - description: "Hidden: strings stay whole and the input is unchanged"
+    hidden: true
+    check: |
+      data = ["ab", ["cd", ["ef"]]]
+      result = flatten(data)
+      assert result == ["ab", "cd", "ef"], f"flatten({data!r}) returned {result!r}"
+      assert data == ["ab", ["cd", ["ef"]]], "flatten changed the list it was given"
+      deep = [1]
+      for _ in range(50):
+          deep = [deep]
+      assert flatten(deep) == [1], "flatten should handle 50 levels of nesting"

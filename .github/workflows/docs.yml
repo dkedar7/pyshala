@@ -1,55 +1,116 @@
-name: Deploy Documentation
+name: Documentation
 
+# Screenshots in the docs are taken from the real app on every build, so they
+# can't go stale. Pull requests build the site (strict) without deploying.
 on:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
       - 'docs/**'
+      - 'examples/**'
+      - 'pyshala/**'
+      - 'scripts/gallery_screenshots.py'
+      - 'tests/e2e/**'
       - 'mkdocs.yml'
+      - 'CHANGELOG.md'
+      - '.github/workflows/docs.yml'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'examples/**'
+      - 'pyshala/**'
+      - 'scripts/gallery_screenshots.py'
+      - 'tests/e2e/**'
+      - 'mkdocs.yml'
+      - 'CHANGELOG.md'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
-  cancel-in-progress: false
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      REFLEX_TELEMETRY_ENABLED: "false"
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
 
-      - name: Install dependencies
+      - name: Install PyShala (wheel) and the docs tools
         run: |
-          pip install mkdocs-material mkdocstrings[python] pymdown-extensions
+          uv build --wheel -o "$RUNNER_TEMP/dist"
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q "$RUNNER_TEMP"/dist/*.whl \
+            pytest playwright mkdocs-material "mkdocstrings[python]" pymdown-extensions
+          "$RUNNER_TEMP/venv/bin/playwright" install --with-deps chromium
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
-      - name: Build documentation
+      - name: Screenshot the student experience
+        run: |
+          export PYSHALA_HOME="$RUNNER_TEMP/pyshala-home"
+          serve() {  # serve COURSE_PATH, wait until it answers
+            nohup pyshala "$1" > "$RUNNER_TEMP/pyshala.log" 2>&1 &
+            for i in $(seq 1 120); do
+              curl -sf http://localhost:8000/ping > /dev/null && curl -sf http://localhost:3000 > /dev/null && return 0
+              sleep 5
+            done
+            cat "$RUNNER_TEMP/pyshala.log"; return 1
+          }
+          stop() {
+            pkill -f "bin/pyshala" || true
+            sudo fuser -k -TERM 3000/tcp 8000/tcp || true
+            for i in $(seq 1 30); do
+              if ! curl -sf http://localhost:3000 > /dev/null && ! curl -sf http://localhost:8000/ping > /dev/null; then return 0; fi
+              sleep 1
+            done
+            sudo fuser -k -KILL 3000/tcp 8000/tcp || true; sleep 2
+          }
+
+          (cd "$RUNNER_TEMP" && pyshala new course)
+          serve "$RUNNER_TEMP/course"
+          PYSHALA_E2E_URL=http://localhost:3000 pytest tests/e2e -q -p no:cacheprovider -o addopts="" -c /dev/null --rootdir tests/e2e
+          mkdir -p docs/assets/screenshots
+          cp tests/e2e/screenshots/*.png docs/assets/screenshots/
+          stop
+
+          for example in examples/*/; do
+            name=$(basename "$example")
+            serve "$example"
+            python scripts/gallery_screenshots.py "$name" http://localhost:3000 docs/assets/gallery
+            stop
+          done
+          ls -la docs/assets/screenshots docs/assets/gallery
+
+      - name: Build the site
         run: mkdocs build --strict
 
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: site
 
   deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4

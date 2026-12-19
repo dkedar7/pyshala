@@ -1,0 +1,4 @@
+title: "Text Processing"
+subtitle: "String methods and regular expressions"
+description: "Clean, count and search text with Python's string methods and the re module. Each lesson's tests are only as strict as they need to be, and the instructions explain why."
+icon: "type"

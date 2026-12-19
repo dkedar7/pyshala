@@ -1,0 +1,72 @@
+title: "Make a URL Slug"
+description: "Clean up a title with lower, split and join"
+
+instructions: |
+  # Make a URL Slug
+
+  Blogs turn a post title into a **slug** for its web address:
+  `"Ten Tips for Better Code!"` becomes `ten-tips-for-better-code`.
+
+  A few string methods do almost all the work:
+
+  ```python
+  text = "  Hello,   World!  "
+  text.lower()            # '  hello,   world!  '
+  text.split()            # ['Hello,', 'World!']  (splits on any run of spaces)
+  "-".join(["a", "b"])    # 'a-b'
+  "x".isalnum()           # True for letters and digits, False for '!' or ','
+  ```
+
+  ## Your task
+
+  Read a title with `input()` and print its slug:
+
+  1. make it lowercase,
+  2. remove every character that is not a letter, a digit or a space,
+  3. join the remaining words with single hyphens.
+
+  ```text
+  Input:   Hello, World! Python 3 Rocks
+  Output:  hello-world-python-3-rocks
+  ```
+
+  ## About the tests
+
+  These tests use the default **exact** matching. That's deliberate: the
+  exact format (lowercase, single hyphens, no stray punctuation) is the
+  whole point of a slug, so a near miss should fail.
+
+starter_code: |
+  title = input()
+
+  # Build the slug from title
+  slug = title
+
+  print(slug)
+
+solution: |
+  title = input()
+
+  kept = "".join(ch for ch in title.lower() if ch.isalnum() or ch == " ")
+  slug = "-".join(kept.split())
+
+  print(slug)
+
+hints:
+  - "Lowercase first, then build a new string keeping only characters where ch.isalnum() or ch == \" \"."
+  - "kept.split() with no argument splits on runs of spaces and ignores spaces at the ends."
+  - "\"-\".join(words) puts exactly one hyphen between the words."
+
+test_cases:
+  - description: "Converts a simple title"
+    stdin: "Hello, World! Python 3 Rocks"
+    expected_output: "hello-world-python-3-rocks"
+
+  - description: "Collapses extra spaces and trims the ends"
+    stdin: "   Learning    Python   "
+    expected_output: "learning-python"
+
+  - description: "Hidden: punctuation-only words disappear"
+    hidden: true
+    stdin: "Ten Tips -- for Better Code (2024 Edition)!"
+    expected_output: "ten-tips-for-better-code-2024-edition"

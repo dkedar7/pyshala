@@ -1,0 +1,125 @@
+title: "Reading JSON"
+description: "Load a JSON file and filter its records"
+
+instructions: |
+  # Reading JSON
+
+  JSON stores nested data: lists, dictionaries, strings, numbers, booleans.
+  `json.load` turns a JSON file straight into Python objects:
+
+  ```python
+  import json
+
+  with open("settings.json") as f:
+      settings = json.load(f)   # a dict or a list, depending on the file
+
+  print(settings["theme"])
+  ```
+
+  Unlike CSV, numbers in JSON come back as real `int`s and `float`s, so no
+  conversion is needed.
+
+  ## The data
+
+  `products.json` is a list of the shop's products:
+
+  ```json
+  [
+    {"name": "Python Basics", "category": "Books", "price": 29.99, "stock": 14},
+    {"name": "Data Wrangling Handbook", "category": "Books", "price": 44.0, "stock": 3},
+    ...
+  ]
+  ```
+
+  ## Your task
+
+  Write two functions:
+
+  - `load_products(path)` returns the list stored in the JSON file at `path`.
+  - `low_stock(products, threshold=5)` returns the **names** of the
+    products whose `stock` is **less than** `threshold`, in the order they
+    appear in the list.
+
+  ```python
+  products = load_products("products.json")
+  low_stock(products)      # ['Data Wrangling Handbook', 'Laptop Sleeve', 'Desk Lamp']
+  low_stock(products, 1)   # ['Desk Lamp']
+  ```
+
+starter_code: |
+  import json
+
+
+  def load_products(path):
+      # Open the file and return json.load(...) of it
+      pass
+
+
+  def low_stock(products, threshold=5):
+      # Return a list of names whose stock is below threshold
+      pass
+
+
+  products = load_products("products.json")
+  print(low_stock(products))
+
+solution: |
+  import json
+
+
+  def load_products(path):
+      with open(path) as f:
+          return json.load(f)
+
+
+  def low_stock(products, threshold=5):
+      return [p["name"] for p in products if p["stock"] < threshold]
+
+
+  products = load_products("products.json")
+  print(low_stock(products))
+
+hints:
+  - "load_products is three lines: open the file with `with`, then return json.load(f)."
+  - "Each product is a dict, so product[\"stock\"] and product[\"name\"] give you what you need."
+  - "A list comprehension fits nicely: [p[\"name\"] for p in products if p[\"stock\"] < threshold]"
+
+data_files:
+  - name: products.json
+    path: products.json
+
+test_cases:
+  - description: "load_products returns all 7 products"
+    check: |
+      products = load_products("products.json")
+      assert isinstance(products, list), (
+          f"load_products returned {type(products).__name__}, expected a list"
+      )
+      assert len(products) == 7, f"Expected 7 products, got {len(products)}"
+      assert products[0]["name"] == "Python Basics", (
+          f"The first product should be 'Python Basics', got {products[0].get('name')!r}"
+      )
+
+  - description: "low_stock uses a default threshold of 5"
+    check: |
+      result = low_stock(load_products("products.json"))
+      expected = ["Data Wrangling Handbook", "Laptop Sleeve", "Desk Lamp"]
+      assert result == expected, f"low_stock(products) returned {result!r}, expected {expected!r}"
+
+  - description: "low_stock respects a custom threshold"
+    check: |
+      result = low_stock(load_products("products.json"), threshold=10)
+      expected = ["Data Wrangling Handbook", "Dot Grid Notebook", "Laptop Sleeve", "USB-C Hub", "Desk Lamp"]
+      assert result == expected, (
+          f"low_stock(products, threshold=10) returned {result!r}, expected {expected!r}"
+      )
+
+  - description: "Hidden: boundaries and empty input"
+    hidden: true
+    check: |
+      items = [{"name": "A", "stock": 5}, {"name": "B", "stock": 4}]
+      result = low_stock(items)
+      assert result == ["B"], (
+          f"Stock exactly equal to the threshold is not low; expected ['B'], got {result!r}"
+      )
+      assert low_stock([]) == [], f"low_stock([]) should be [], got {low_stock([])!r}"

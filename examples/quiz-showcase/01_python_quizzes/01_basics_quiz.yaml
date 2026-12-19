@@ -1,0 +1,100 @@
+title: "Python Basics Quiz"
+description: "Operators, scope, truthiness and names"
+type: quiz
+
+instructions: |
+  # Python Basics Quiz
+
+  Six questions on core Python. Some ask for **one** answer, some say
+  *select all that apply*, and some ask you to type a short answer
+  (capitals and extra spaces don't matter).
+
+  This course doesn't reveal the correct answers: after you submit you'll
+  see which questions you got right, and you can retry as often as you like.
+
+  Question 2 refers to this snippet:
+
+  **Snippet A**
+
+  ```python
+  x = 10
+
+  def change():
+      x = 20
+
+  change()
+  print(x)
+  ```
+
+questions:
+  - id: q1
+    type: mcq
+    text: "What does `print(7 // 2)` show?"
+    options:
+      - id: a
+        text: "`3.5`"
+      - id: b
+        text: "`3`"
+      - id: c
+        text: "`4`"
+      - id: d
+        text: "`3.0`"
+    correct: b
+
+  - id: q2
+    type: mcq
+    text: "What does **Snippet A** print?"
+    options:
+      - id: a
+        text: "`10`, because `x = 20` inside the function creates a new *local* variable"
+      - id: b
+        text: "`20`, because the function changes the global `x`"
+      - id: c
+        text: "Nothing: it raises a `NameError`"
+    correct: a
+
+  - id: q3
+    type: mcq
+    text: "Which of these values are **falsy**, i.e. treated as `False` by `if`? (select all that apply)"
+    multi_select: true
+    options:
+      - id: a
+        text: "`0`"
+      - id: b
+        text: "`\"\"` (an empty string)"
+      - id: c
+        text: "`\"False\"`"
+      - id: d
+        text: "`[]`"
+      - id: e
+        text: "`None`"
+      - id: f
+        text: "`[0]`"
+    correct: [a, b, d, e]
+
+  - id: q4
+    type: mcq
+    text: "Which of these are valid variable names? (select all that apply)"
+    multi_select: true
+    options:
+      - id: a
+        text: "`my_var`"
+      - id: b
+        text: "`2nd_place`"
+      - id: c
+        text: "`_count`"
+      - id: d
+        text: "`class`"
+      - id: e
+        text: "`total2`"
+    correct: [a, c, e]
+
+  - id: q5
+    type: text
+    text: "Which built-in function returns the number of items in a list? Type just its name, like `print`."
+    correct: [len, "len()"]
+
+  - id: q6
+    type: text
+    text: "What does `\"Py\" * 3` evaluate to? (Quotes are optional.)"
+    correct: [PyPyPy, "'PyPyPy'", "\"PyPyPy\""]

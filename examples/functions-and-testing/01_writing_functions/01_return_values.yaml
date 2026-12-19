@@ -1,0 +1,90 @@
+title: "Return, Don't Print"
+description: "Send a result back with return"
+
+instructions: |
+  # Return, Don't Print
+
+  A function that **prints** a result shows it on the screen, and then the
+  value is gone. A function that **returns** a result hands it back to the
+  caller, who can store it, compare it, or pass it on:
+
+  ```python
+  def square(n):
+      return n * n
+
+  area = square(4)      # area is 16
+  print(square(3) + 1)  # 10
+  ```
+
+  A function without a `return` statement gives back `None`.
+
+  ## How this lesson is graded
+
+  The tests don't read what your program prints. They **call your function**
+  and check the value it returns, like this:
+
+  ```python
+  assert celsius_to_fahrenheit(100) == 212
+  ```
+
+  ## Your task
+
+  Write `celsius_to_fahrenheit(celsius)` that returns the temperature in
+  degrees Fahrenheit, using the formula:
+
+  `fahrenheit = celsius * 9 / 5 + 32`
+
+  For example, `celsius_to_fahrenheit(100)` returns `212.0` and
+  `celsius_to_fahrenheit(-40)` returns `-40.0`. Don't round the result.
+
+starter_code: |
+  def celsius_to_fahrenheit(celsius):
+      # Replace pass with your code
+      pass
+
+
+  # Try it out with Run (this line is not graded):
+  print(celsius_to_fahrenheit(100))
+
+solution: |
+  def celsius_to_fahrenheit(celsius):
+      return celsius * 9 / 5 + 32
+
+
+  # Try it out with Run (this line is not graded):
+  print(celsius_to_fahrenheit(100))
+
+hints:
+  - "Use the return keyword to send the value back instead of printing it."
+  - "Translate the formula directly: multiply by 9, divide by 5, then add 32."
+  - "return celsius * 9 / 5 + 32"
+
+test_cases:
+  - description: "Returns a value (not None)"
+    check: |
+      result = celsius_to_fahrenheit(100)
+      assert result is not None, (
+          "celsius_to_fahrenheit(100) returned None. "
+          "Did you print the answer instead of returning it?"
+      )
+
+  - description: "Boiling point: 100 C is 212 F"
+    check: |
+      result = celsius_to_fahrenheit(100)
+      assert result == 212, f"celsius_to_fahrenheit(100) returned {result!r}, expected 212.0"
+
+  - description: "Freezing point: 0 C is 32 F"
+    check: |
+      result = celsius_to_fahrenheit(0)
+      assert result == 32, f"celsius_to_fahrenheit(0) returned {result!r}, expected 32.0"
+
+  - description: "Hidden: negative and fractional temperatures"
+    hidden: true
+    check: |
+      result = celsius_to_fahrenheit(-40)
+      assert result == -40, f"celsius_to_fahrenheit(-40) returned {result!r}, expected -40.0"
+      result = celsius_to_fahrenheit(37)
+      assert abs(result - 98.6) < 1e-9, (
+          f"celsius_to_fahrenheit(37) returned {result!r}, expected about 98.6. "
+          "Make sure you don't round the result."
+      )

@@ -1,0 +1,4 @@
+title: "Working with Data"
+subtitle: "CSV and JSON with the standard library"
+description: "Read, summarize and write real data files using Python's built-in csv and json modules. No extra packages needed."
+icon: "database"

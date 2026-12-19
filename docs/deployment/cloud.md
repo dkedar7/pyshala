@@ -1,200 +1,80 @@
-# Cloud Deployment
+# Cloud hosting
 
-Deploy PyShala to various cloud platforms.
+Any host that runs a container and supports WebSockets works. Use the
+[Docker image](docker.md), then tell it two things:
 
-## Railway
+1. **The port.** The image listens on `$PORT` (default `8080`). Most hosts
+   set `PORT` for you or let you choose the internal port.
+2. **The public address.** Set `PUBLIC_URL` to the URL students open, such as
+   `https://my-course.fly.dev`.
 
-[Railway](https://railway.app) offers simple deployment from GitHub.
+Put your course in the image so it ships with each deploy:
 
-### Setup
-
-1. Fork or push PyShala to your GitHub repo
-2. Connect Railway to your GitHub
-3. Create new project from repo
-4. Set environment variables:
-   - `LESSONS_PATH=/app/lessons`
-
-### railway.json
-
-```json
-{
-  "$schema": "https://railway.app/railway.schema.json",
-  "build": {
-    "builder": "NIXPACKS"
-  },
-  "deploy": {
-    "startCommand": "pyshala --port $PORT --host 0.0.0.0",
-    "healthcheckPath": "/",
-    "healthcheckTimeout": 100
-  }
-}
+```dockerfile title="Dockerfile (in your course repository)"
+FROM ghcr.io/dkedar7/pyshala:latest
+COPY --chown=pyshala lessons/ /lessons/
 ```
 
-## Render
+!!! note "Until the image is published"
+    Build the base image yourself: `docker build -t pyshala
+    https://github.com/dkedar7/pyshala.git`, then use `FROM pyshala`.
 
-[Render](https://render.com) supports Docker and Python deployments.
+Then, whatever the host:
 
-### render.yaml
-
-```yaml
-services:
-  - type: web
-    name: pyshala
-    env: python
-    buildCommand: pip install pyshala
-    startCommand: pyshala --port $PORT --host 0.0.0.0
-    envVars:
-      - key: LESSONS_PATH
-        value: /app/lessons
-```
+- **Memory:** at least 2 GB.
+- **Instances:** exactly one (sessions are kept in memory).
+- **Health check:** `/ping`.
+- **Sleep on idle:** fine, but the first visitor waits for a cold start.
 
 ## Fly.io
 
-[Fly.io](https://fly.io) provides global edge deployment.
-
-### fly.toml
-
-```toml
-app = "my-pyshala"
-primary_region = "ord"
+```toml title="fly.toml"
+app = "my-course"
 
 [build]
-  builder = "paketobuildpacks/builder:base"
+  dockerfile = "Dockerfile"
 
 [env]
-  LESSONS_PATH = "/app/lessons"
+  PUBLIC_URL = "https://my-course.fly.dev"
 
 [http_service]
-  internal_port = 3000
+  internal_port = 8080
   force_https = true
-  auto_stop_machines = true
-  auto_start_machines = true
+  min_machines_running = 1
 
-[[services]]
-  internal_port = 8000
-  protocol = "tcp"
-
-  [[services.ports]]
-    port = 8000
+[[vm]]
+  memory = "2gb"
 ```
 
-### Deploy
+`fly launch --no-deploy`, adjust the file, then `fly deploy`.
 
-```bash
-fly launch
-fly deploy
-```
+## Render
+
+Create a **Web Service** from your course repository with the Docker
+runtime. Set `PUBLIC_URL` to the service's `onrender.com` URL and the health
+check path to `/ping`. Render sets `PORT`, which the image uses.
 
 ## Google Cloud Run
 
-### Dockerfile
-
-```dockerfile
-FROM python:3.12-slim
-
-WORKDIR /app
-RUN pip install pyshala
-
-COPY lessons/ /app/lessons/
-
-ENV LESSONS_PATH=/app/lessons
-
-CMD exec pyshala --port $PORT --host 0.0.0.0
-```
-
-### Deploy
-
 ```bash
-gcloud run deploy pyshala \
-  --source . \
-  --platform managed \
-  --region us-central1 \
-  --allow-unauthenticated
+gcloud run deploy my-course --source . --port 8080 \
+  --memory 2Gi --min-instances 1 --max-instances 1 \
+  --session-affinity --timeout 3600 \
+  --set-env-vars PUBLIC_URL=https://my-course-xxxxx.run.app
 ```
 
-## AWS
+Deploy once to learn the URL, then set `PUBLIC_URL` and deploy again.
+`--timeout 3600` keeps students' WebSocket connections open for up to an hour.
 
-### Elastic Beanstalk
+## Your own server
 
-Create `Procfile`:
+Run the container on port 8080 behind a reverse proxy that handles HTTPS and
+WebSockets, e.g. Caddy:
 
-```
-web: pyshala --port $PORT --host 0.0.0.0
-```
-
-Create `requirements.txt`:
-
-```
-pyshala
+```caddyfile
+python.example.edu {
+    reverse_proxy localhost:8080
+}
 ```
 
-### ECS / Fargate
-
-Use the Docker deployment with ECS task definitions.
-
-## Azure
-
-### App Service
-
-Create `startup.txt`:
-
-```bash
-pyshala --port 8000 --host 0.0.0.0
-```
-
-Configure in Azure Portal:
-- Runtime: Python 3.12
-- Startup Command: `startup.txt`
-
-## Heroku
-
-### Procfile
-
-```
-web: pyshala --port $PORT --host 0.0.0.0
-```
-
-### Deploy
-
-```bash
-heroku create my-pyshala
-git push heroku main
-```
-
-## Environment Variables
-
-All platforms support environment variables:
-
-| Variable | Description |
-|----------|-------------|
-| `LESSONS_PATH` | Path to lessons directory |
-| `PYSHALA_CONFIG` | Path to config.yaml |
-| `PORT` | Port (usually set by platform) |
-
-## HTTPS
-
-Most platforms provide automatic HTTPS. For custom domains:
-
-1. Add custom domain in platform settings
-2. Configure DNS CNAME record
-3. Enable SSL/TLS certificate
-
-## Scaling
-
-### Horizontal Scaling
-
-PyShala is stateless and can scale horizontally:
-
-```yaml
-# docker-compose with replicas
-services:
-  pyshala:
-    deploy:
-      replicas: 3
-```
-
-### Considerations
-
-- Session state is per-browser (no server-side sessions)
-- Code execution happens on the server
-- Consider memory limits for concurrent executions
+with `PUBLIC_URL=https://python.example.edu`.

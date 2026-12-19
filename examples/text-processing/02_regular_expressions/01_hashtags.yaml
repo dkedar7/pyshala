@@ -1,0 +1,101 @@
+title: "Find Hashtags"
+description: "Extract patterns from text with re.findall"
+
+instructions: |
+  # Find Hashtags
+
+  A **regular expression** describes a pattern of text. `re.findall` returns
+  every piece of a string that matches:
+
+  ```python
+  import re
+
+  re.findall(r"\d+", "3 cats, 12 dogs")   # ['3', '12']
+  ```
+
+  Useful building blocks:
+
+  | Pattern | Matches |
+  |---------|---------|
+  | `\d` | a digit |
+  | `\w` | a letter, digit or underscore |
+  | `+` | one or more of the thing before it |
+  | `(?<!\w)` | "not right after a letter, digit or underscore" |
+
+  ## Your task
+
+  Read **all** of the input with `sys.stdin.read()` (it may span several
+  lines) and print every **unique** hashtag, lowercased, one per line, in the
+  order they first appear.
+
+  A hashtag is `#` followed by one or more letters, digits or underscores.
+  A `#` stuck to the end of a word, like the page anchor in
+  `example.com/docs#setup`, is **not** a hashtag.
+
+  ```text
+  Input:   Loving #Python and #regex today! #python
+  Output:
+  #python
+  #regex
+  ```
+
+  ## About the tests
+
+  Feel free to print a heading or a count as well, e.g.
+  `Found 2 hashtags:`. These tests use **`match: contains`**: they only
+  check that your list of hashtags appears somewhere in the output, in the
+  right order, so the rest of your report is up to you.
+
+starter_code: |
+  import re
+  import sys
+
+  text = sys.stdin.read()
+
+  # Find the hashtags, drop duplicates (ignoring case), and print them
+
+solution: |
+  import re
+  import sys
+
+  text = sys.stdin.read()
+
+  seen = []
+  for tag in re.findall(r"(?<!\w)#\w+", text):
+      tag = tag.lower()
+      if tag not in seen:
+          seen.append(tag)
+
+  print(f"Found {len(seen)} hashtags:")
+  for tag in seen:
+      print(tag)
+
+hints:
+  - "The pattern r\"#\\w+\" finds a # followed by word characters."
+  - "Put (?<!\\w) in front of the # so tags glued to the end of a word are skipped."
+  - "Lowercase each tag and keep a list of the ones you have already printed to skip duplicates."
+
+test_cases:
+  - description: "Finds hashtags and removes duplicates"
+    stdin: "Loving #Python and #regex today! #python"
+    expected_output: |
+      #python
+      #regex
+    match: contains
+
+  - description: "Handles digits, underscores and several lines"
+    stdin: |
+      Day 12 of #100DaysOfCode
+      Shipped my first PR! #open_source #100daysofcode
+    expected_output: |
+      #100daysofcode
+      #open_source
+    match: contains
+
+  - description: "Hidden: skips # inside web addresses"
+    hidden: true
+    stdin: "New #Python guide, see example.com/docs#setup for #Regex tips."
+    expected_output: |
+      #python
+      #regex
+    match: contains

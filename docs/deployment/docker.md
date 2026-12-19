@@ -1,192 +1,72 @@
-# Docker Deployment
+# Docker
 
-Deploy PyShala using Docker for consistent, isolated environments.
+The image runs PyShala behind a small proxy, so the whole app is on **one
+port**. That makes it easy to put behind HTTPS or a cloud load balancer.
 
-## Quick Start
+## Run it
 
 ```bash
-docker run -p 3000:3000 -v /path/to/lessons:/lessons ghcr.io/dkedar7/pyshala
+docker build -t pyshala https://github.com/dkedar7/pyshala.git
+docker run -p 8080:8080 -v "$PWD/my-course:/lessons:ro" pyshala
 ```
 
-## Dockerfile
+Open <http://localhost:8080>. Without a mounted course, the sample course is
+served.
 
-Create a custom Dockerfile for your deployment:
+## Let other machines in
 
-```dockerfile
-FROM python:3.12-slim
+Browsers need to know the address they reach the app at. Set `PUBLIC_URL` to
+it:
 
-WORKDIR /app
-
-# Install PyShala
-RUN pip install pyshala
-
-# Copy your lessons
-COPY lessons/ /app/lessons/
-
-# Expose ports
-EXPOSE 3000 8000
-
-# Run
-CMD ["pyshala", "--lessons", "/app/lessons", "--port", "3000", "--backend-port", "8000"]
+```bash
+docker run -p 8080:8080 -v "$PWD/my-course:/lessons:ro" \
+  -e PUBLIC_URL=http://192.168.1.20:8080 pyshala
 ```
+
+Behind HTTPS, use the public URL, e.g. `-e PUBLIC_URL=https://python.example.edu`.
+
+## Options
+
+Anything after the image name is passed to `pyshala`:
+
+```bash
+docker run -p 8080:8080 -v "$PWD/my-course:/lessons:ro" pyshala --max-execution-time 5
+```
+
+| Environment variable | Default | Meaning |
+|---|---|---|
+| `PUBLIC_URL` | `http://localhost:$PORT` | Address students open |
+| `PORT` | `8080` | Port inside the container (some hosts set this for you) |
+| `APP_NAME`, `APP_DESCRIPTION` | from `config.yaml` | Override the course title and description |
 
 ## Docker Compose
 
-For production deployments:
-
 ```yaml title="docker-compose.yml"
-version: '3.8'
-
 services:
   pyshala:
-    build: .
+    build: https://github.com/dkedar7/pyshala.git
     ports:
-      - "3000:3000"
-      - "8000:8000"
+      - "8080:8080"
     volumes:
-      - ./lessons:/app/lessons:ro
+      - ./lessons:/lessons:ro
     environment:
-      - LESSONS_PATH=/app/lessons
+      PUBLIC_URL: http://localhost:8080
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
 ```
 
-Build and run:
+## What the image does for you
 
-```bash
-docker-compose up -d
-```
+- Student code runs as an unprivileged user, never root.
+- The web front end's packages are installed at build time, so a container
+  starts in seconds rather than minutes.
+- `/ping` is the health check.
+- CI builds the image and runs the full browser test suite against it.
 
-## Volume Mounts
+## Sizing
 
-### Read-Only Lessons
+Give it **2 GB of memory** for a class. Each run of student code may use up
+to 1 GB (`MAX_MEMORY_MB`); lower that for big classes on small machines. Run
+**one instance**: student sessions live in memory, so a second replica
+behind a load balancer would lose them. Scale up, not out.
 
-Mount lessons as read-only for security:
-
-```bash
-docker run -v /path/to/lessons:/lessons:ro pyshala
-```
-
-### Config File
-
-Mount a custom config:
-
-```bash
-docker run \
-  -v /path/to/lessons:/lessons \
-  -v /path/to/config.yaml:/config.yaml \
-  -e PYSHALA_CONFIG=/config.yaml \
-  pyshala
-```
-
-## Environment Variables
-
-| Variable | Description |
-|----------|-------------|
-| `LESSONS_PATH` | Path to lessons directory |
-| `PYSHALA_CONFIG` | Path to config.yaml |
-
-```yaml title="docker-compose.yml"
-services:
-  pyshala:
-    environment:
-      - LESSONS_PATH=/app/lessons
-      - PYSHALA_CONFIG=/app/config.yaml
-```
-
-## Resource Limits
-
-Set resource limits for security:
-
-```yaml title="docker-compose.yml"
-services:
-  pyshala:
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 2G
-        reservations:
-          cpus: '0.5'
-          memory: 512M
-```
-
-## Networking
-
-### Reverse Proxy with Nginx
-
-```nginx title="nginx.conf"
-upstream pyshala_frontend {
-    server pyshala:3000;
-}
-
-upstream pyshala_backend {
-    server pyshala:8000;
-}
-
-server {
-    listen 80;
-    server_name learn.example.com;
-
-    location / {
-        proxy_pass http://pyshala_frontend;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $host;
-    }
-
-    location /api {
-        proxy_pass http://pyshala_backend;
-        proxy_set_header Host $host;
-    }
-}
-```
-
-### Docker Compose with Nginx
-
-```yaml title="docker-compose.yml"
-version: '3.8'
-
-services:
-  pyshala:
-    build: .
-    expose:
-      - "3000"
-      - "8000"
-    volumes:
-      - ./lessons:/app/lessons:ro
-
-  nginx:
-    image: nginx:alpine
-    ports:
-      - "80:80"
-    volumes:
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-    depends_on:
-      - pyshala
-```
-
-## Security Considerations
-
-1. **Read-only volumes** - Mount lessons as read-only
-2. **Resource limits** - Prevent resource exhaustion
-3. **Network isolation** - Use internal networks
-4. **Non-root user** - Run as non-root inside container
-
-```dockerfile
-FROM python:3.12-slim
-
-# Create non-root user
-RUN useradd -m -u 1000 pyshala
-USER pyshala
-
-WORKDIR /app
-RUN pip install --user pyshala
-
-CMD ["python", "-m", "pyshala"]
-```
+For isolation from other systems, see [Security](security.md).

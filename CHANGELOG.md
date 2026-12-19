@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Documentation site** rewritten, with an **example gallery**: five complete
+  courses (functions and testing, working with data, text processing,
+  algorithms, quizzes) whose screenshots come from the running app on every
+  docs build. New pages: YAML reference, hints and solutions, validating a
+  course, what students see.
+- `pyshala new PATH --example NAME` copies one of the gallery courses.
+- `pyshala --api-url URL` lets students on other machines use the course
+  (before, the page only worked on the machine running PyShala).
+- Docker image rebuilt: one port behind a small proxy (ready for HTTPS and
+  cloud hosts), `PUBLIC_URL` for the address students open, runs as a
+  non-root user, starts in seconds. CI runs the browser tests against it.
+  Release tags publish it to `ghcr.io`.
 - **Run** button: run code with your own input (an optional input box for
   `input()` calls) and see the output, without grading. **Submit** grades.
   Shortcuts: Ctrl/Cmd+Enter submits, Ctrl/Cmd+Shift+Enter runs.

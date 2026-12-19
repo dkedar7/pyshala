@@ -1,0 +1,89 @@
+title: "Running Totals"
+description: "Return a new list, handle empty input, and leave arguments alone"
+
+instructions: |
+  # Running Totals
+
+  A function that takes a list should handle **every** list, including an
+  empty one. It also shouldn't change the list it was given: the caller may
+  still need the original.
+
+  ```python
+  def doubled(numbers):
+      result = []              # build a NEW list...
+      for n in numbers:
+          result.append(n * 2)
+      return result            # ...and return it
+
+  doubled([1, 2, 3])  # [2, 4, 6]
+  doubled([])         # []
+  ```
+
+  ## Your task
+
+  Write `running_total(numbers)` that returns a new list where each item is
+  the sum of all the numbers up to and including that position:
+
+  ```python
+  running_total([3, 1, 4, 1, 5])  # [3, 4, 8, 9, 14]
+  running_total([10])             # [10]
+  running_total([])               # []
+  ```
+
+  The tests also make sure the list you are given is unchanged afterwards.
+
+starter_code: |
+  def running_total(numbers):
+      # Replace pass with your code
+      pass
+
+
+  print(running_total([3, 1, 4, 1, 5]))
+
+solution: |
+  def running_total(numbers):
+      totals = []
+      current = 0
+      for n in numbers:
+          current += n
+          totals.append(current)
+      return totals
+
+
+  print(running_total([3, 1, 4, 1, 5]))
+
+hints:
+  - "Keep a variable with the sum so far, starting at 0."
+  - "Loop over numbers: add each one to the sum, then append the sum to a new list."
+  - "An empty input never enters the loop, so if you start with totals = [] it is handled for free."
+
+test_cases:
+  - description: "running_total([3, 1, 4, 1, 5]) is [3, 4, 8, 9, 14]"
+    check: |
+      result = running_total([3, 1, 4, 1, 5])
+      assert result == [3, 4, 8, 9, 14], (
+          f"running_total([3, 1, 4, 1, 5]) returned {result!r}, expected [3, 4, 8, 9, 14]"
+      )
+
+  - description: "An empty list gives an empty list"
+    check: |
+      result = running_total([])
+      assert result == [], f"running_total([]) returned {result!r}, expected []"
+
+  - description: "The input list is not modified"
+    check: |
+      data = [1, 2, 3]
+      result = running_total(data)
+      assert data == [1, 2, 3], (
+          f"After running_total([1, 2, 3]) the input list became {data!r}. "
+          "Build a new list instead of changing the one you were given."
+      )
+      assert result == [1, 3, 6], f"running_total([1, 2, 3]) returned {result!r}, expected [1, 3, 6]"
+
+  - description: "Hidden: negative numbers and decimals"
+    hidden: true
+    check: |
+      result = running_total([5, -2, -3, 10])
+      assert result == [5, 3, 0, 10], f"running_total([5, -2, -3, 10]) returned {result!r}"
+      result = running_total([0.5, 0.25])
+      assert result == [0.5, 0.75], f"running_total([0.5, 0.25]) returned {result!r}"

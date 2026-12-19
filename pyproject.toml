@@ -66,6 +66,7 @@ packages = ["pyshala"]
 "rxconfig.py" = "pyshala/_app/rxconfig.py"
 "assets" = "pyshala/_app/assets"
 "lessons" = "pyshala/sample_lessons"
+"examples" = "pyshala/examples"
 
 [tool.hatch.build.targets.sdist]
 include = [

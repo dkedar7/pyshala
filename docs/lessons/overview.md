@@ -1,121 +1,83 @@
-# Writing Lessons
+# Writing lessons
 
-PyShala supports two types of lessons:
+A course is a folder of YAML files. Each module is a sub-folder; each lesson
+is one file.
 
-| Type | Description | Use Case |
-|------|-------------|----------|
-| **Code** | Interactive coding exercises with a code editor | Teaching programming through practice |
-| **Quiz** | Multiple choice and text-based questions | Testing knowledge, assessments |
-
-## Lesson Structure
-
-All lessons are YAML files with these common fields:
-
-```yaml
-title: "Lesson Title"           # Required
-type: "code"                    # "code" (default) or "quiz"
-description: "Short summary"    # Optional
-order: 0                        # Sort order (default: 0)
-
-instructions: |                 # Required - Markdown content
-  # Lesson Content
-
-  Explanation goes here...
+```text
+my-course/
+├── config.yaml              # optional: title, branding, solution policy
+├── 01_basics/
+│   ├── module.yaml          # optional: name, description, lesson order
+│   ├── 01_hello.yaml
+│   ├── 02_variables.yaml
+│   └── data.csv             # files a lesson gives to student code
+└── 02_control_flow/
+    ├── module.yaml
+    └── 01_if.yaml
 ```
 
-## Code vs Quiz
+Start from a working course with `pyshala new my-course`, or copy one from
+the [example gallery](../gallery/index.md).
 
-### Code Lessons
+## Modules
 
-Best for:
-
-- Hands-on practice
-- Learning syntax
-- Problem-solving skills
-- Algorithm implementation
+`module.yaml` names the module and fixes the lesson order:
 
 ```yaml
-type: "code"  # or omit (default)
-starter_code: |
-  # Write your code here
-
-test_cases:
-  - description: "Test case 1"
-    stdin: "input"
-    expected_output: "output"
+name: "Python Basics"
+description: "Printing, variables and input."
+order: 1                 # position on the home page (lower first)
+lessons:                 # shown in this order; unlisted files are hidden
+  - 01_hello.yaml
+  - 02_variables.yaml
 ```
 
-### Quiz Lessons
+Without `module.yaml`, the folder name becomes the module name
+(`01_basics` → "01 Basics") and every `.yaml` file is a lesson, in file-name
+order. `pyshala validate` warns about lesson files that exist but aren't
+listed in `lessons:`.
 
-Best for:
+## Lessons
 
-- Concept review
-- Terminology recall
-- Quick assessments
-- Theory understanding
+There are two kinds of lesson:
 
-```yaml
-type: "quiz"
+- **Code lessons** (the default): students write code that's checked by
+  tests. [Code lessons →](code-lessons.md)
+- **Quiz lessons** (`type: quiz`): multiple-choice and short-answer
+  questions. [Quiz lessons →](quiz-lessons.md)
 
-questions:
-  - id: "q1"
-    type: "mcq"
-    text: "Question?"
-    options:
-      - id: "a"
-        text: "Option A"
-    correct: ["a"]
-```
+A lesson's URL is `/lesson/<module folder>/<file name without .yaml>`, for
+example `/lesson/01_basics/01_hello`. Renaming a file changes its URL and
+resets students' saved progress for that lesson.
 
-## Markdown in Instructions
-
-Instructions support full Markdown:
+## Instructions are Markdown
 
 ```yaml
 instructions: |
-  # Main Heading
+  # Lists
 
-  Regular paragraph text.
-
-  ## Code Examples
+  A list holds several values in order:
 
   ```python
-  print("Hello, World!")
+  colors = ["red", "green", "blue"]
+  print(colors[0])   # red
   ```
 
-  ## Lists
-
-  - Item 1
-  - Item 2
-
-  ## Tables
-
-  | Column 1 | Column 2 |
-  |----------|----------|
-  | Cell 1   | Cell 2   |
-
-  ## Emphasis
-
-  **Bold** and *italic* text.
+  **Your task:** print the last color.
 ```
 
-## External Instructions
-
-For longer content, use a separate file:
+Headings, lists, bold and italics, tables, links, inline `code` and fenced
+code blocks with syntax highlighting all work. Long instructions can live in
+their own Markdown file next to the lesson:
 
 ```yaml
-title: "Complex Lesson"
-instructions_file: "complex_lesson.md"  # Relative path
-starter_code: |
-  # Your code here
-
-test_cases:
-  - description: "Test"
-    expected_output: "result"
+instructions_file: 03_lists.md
 ```
 
-## Next Steps
+## While you write
 
-- [Code Lessons](code-lessons.md) - Full code lesson reference
-- [Quiz Lessons](quiz-lessons.md) - Full quiz lesson reference
-- [Best Practices](best-practices.md) - Tips for effective lessons
+- Run `pyshala my-course` and keep it open. Saved changes to lesson files
+  and `config.yaml` show up when you refresh the browser.
+- In dev mode, the home page lists problems in your lesson files.
+- Before sharing, run `pyshala validate my-course --check-solutions`
+  ([Validating a course](validating.md)).

@@ -67,6 +67,11 @@ jobs:
           actual="$("$RUNNER_TEMP/venv/bin/pyshala" --version)"
           echo "$actual"
           test "$actual" = "pyshala $expected"
+          # Every example course ships in the wheel and is solvable
+          for name in functions-and-testing working-with-data text-processing algorithms quiz-showcase; do
+            "$RUNNER_TEMP/venv/bin/pyshala" new "ex-$name" --example "$name"
+            "$RUNNER_TEMP/venv/bin/pyshala" validate "ex-$name" --strict --check-solutions
+          done
 
       - name: Boot from an empty directory (README quickstart)
         run: |
@@ -116,14 +121,18 @@ jobs:
           python -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -q "$RUNNER_TEMP"/dist/*.whl
 
+      # Browse via the machine's network address, not localhost, so this also
+      # proves students on other machines can use the course (--api-url).
       - name: Start a starter course
         run: |
+          IP=$(hostname -I | awk '{print $1}')
+          echo "PYSHALA_E2E_URL=http://$IP:3000" >> "$GITHUB_ENV"
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/venv/bin/pyshala" new course
           export PYSHALA_HOME="$RUNNER_TEMP/pyshala-home"
-          nohup "$RUNNER_TEMP/venv/bin/pyshala" course > "$RUNNER_TEMP/pyshala.log" 2>&1 &
+          nohup "$RUNNER_TEMP/venv/bin/pyshala" course --api-url "http://$IP:8000" > "$RUNNER_TEMP/pyshala.log" 2>&1 &
           for i in $(seq 1 120); do
-            if curl -sf http://localhost:8000/ping > /dev/null && curl -sf http://localhost:3000 > /dev/null; then
+            if curl -sf "http://$IP:8000/ping" > /dev/null && curl -sf "http://$IP:3000" > /dev/null; then
               echo "up after $((i * 5))s"; exit 0
             fi
             sleep 5
@@ -137,8 +146,6 @@ jobs:
           "$RUNNER_TEMP/e2e/bin/playwright" install --with-deps chromium
 
       - name: Run browser tests
-        env:
-          PYSHALA_E2E_URL: http://localhost:3000
         run: |
           "$RUNNER_TEMP/e2e/bin/pytest" tests/e2e -v -p no:cacheprovider -o addopts="" -c /dev/null --rootdir tests/e2e
 
@@ -153,3 +160,44 @@ jobs:
       - name: Show app log
         if: always()
         run: cat "$RUNNER_TEMP/pyshala.log" || true
+
+  docker:
+    name: Docker image (browser tests through one port)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the image
+        run: docker build -t pyshala:test .
+
+      - name: Serve the starter course from the image
+        run: |
+          docker run -d --name pyshala -p 8080:8080 \
+            -v "$PWD/pyshala/templates/starter:/lessons:ro" pyshala:test
+          for i in $(seq 1 120); do
+            if curl -sf http://localhost:8080/ping > /dev/null && curl -sf http://localhost:8080/ > /dev/null; then
+              echo "up after $((i * 2))s"; exit 0
+            fi
+            sleep 2
+          done
+          docker logs pyshala; exit 1
+
+      - name: Student code runs as a non-root user
+        run: test "$(docker exec pyshala id -u)" != "0"
+
+      - name: Run browser tests against the container
+        env:
+          PYSHALA_E2E_URL: http://localhost:8080
+        run: |
+          python -m venv "$RUNNER_TEMP/e2e"
+          "$RUNNER_TEMP/e2e/bin/pip" install -q pytest playwright
+          "$RUNNER_TEMP/e2e/bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/e2e/bin/pytest" tests/e2e -v -p no:cacheprovider -o addopts="" -c /dev/null --rootdir tests/e2e
+
+      - name: Container log
+        if: always()
+        run: docker logs pyshala || true

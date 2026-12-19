@@ -1,11 +1,6 @@
 # Installation
 
-## Requirements
-
-- Python 3.10 or higher
-- pip or uv package manager
-
-## Install from PyPI
+PyShala needs **Python 3.10 or newer**.
 
 === "pip"
 
@@ -16,7 +11,9 @@
 === "uv"
 
     ```bash
-    uv pip install pyshala
+    uv tool install pyshala      # as a command-line tool
+    # or, inside a project:
+    uv add pyshala
     ```
 
 === "pipx"
@@ -25,34 +22,43 @@
     pipx install pyshala
     ```
 
-## Verify Installation
+Check it worked:
 
 ```bash
 pyshala --version
 ```
 
-## Install from Source
+## The first start
 
-For development or to get the latest changes:
+PyShala's web interface is built with [Reflex](https://reflex.dev). The first
+time you run `pyshala`, Reflex sets up its frontend toolchain and JavaScript
+packages, which needs an internet connection and takes a minute or two.
+Later starts reuse that setup (kept in `~/.pyshala/app`; set `PYSHALA_HOME`
+to move it) and take a few seconds.
+
+## Which Python runs student code?
+
+By default, student code runs with the same Python interpreter as PyShala,
+so it can import anything installed alongside PyShala. To give students
+extra packages (say, `numpy`) without adding them to PyShala's environment,
+point `--python-path` at another interpreter:
+
+```bash
+python -m venv course-env
+course-env/bin/pip install numpy
+pyshala my-course --python-path course-env/bin/python
+```
+
+## Install from source
 
 ```bash
 git clone https://github.com/dkedar7/pyshala.git
 cd pyshala
-pip install -e ".[dev]"
+uv sync --extra dev
+uv run pyshala            # serves ./lessons, the sample course
+uv run pytest             # unit tests
 ```
 
-## Dependencies
+## Next
 
-PyShala automatically installs the following dependencies:
-
-| Package | Purpose |
-|---------|---------|
-| `reflex` | Web framework |
-| `reflex-monaco` | Code editor component |
-| `pyyaml` | YAML parsing |
-| `httpx` | HTTP client |
-| `markdown` | Markdown rendering |
-
-## Next Steps
-
-- [Quick Start](quickstart.md) - Run PyShala and create your first lesson
+[Quick start →](quickstart.md)

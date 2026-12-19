@@ -114,6 +114,20 @@ test_cases:
     hidden: true
 ```
 
+**Test functions directly once students write them.** A `check` with a
+clear assert message teaches more than a mismatched output:
+
+```yaml
+  - description: "Handles an empty list"
+    check: |
+      got = average([])
+      assert got == 0, f"average([]) returned {got!r}; an empty list should give 0"
+```
+
+**Match only as strictly as the lesson needs.** Use exact output while
+teaching `print`; switch to `match: contains`, `ignore_case` or
+`ignore_whitespace` when formatting isn't the point.
+
 **Avoid these mistakes:**
 
 - :x: Testing only the "happy path"
@@ -208,28 +222,23 @@ Assessment Strategy:
 - Quiz tests: [what knowledge]
 ```
 
-## Validation Checklist
+## Before you share a course
 
-### All Lessons
+Let the tools do the mechanical checks:
 
-- [ ] Valid YAML syntax
-- [ ] Has title and instructions
-- [ ] Instructions are clear and well-formatted
-- [ ] Ordered correctly in module
+```bash
+pyshala validate my-course --check-solutions --strict
+```
 
-### Code Lessons
+That covers YAML syntax, field names, missing files, quiz answers that
+aren't options, and whether every lesson's solution passes its tests. What's
+left is judgment:
 
-- [ ] At least one test case
-- [ ] Test cases have description and expected_output
-- [ ] Starter code runs without errors
-- [ ] Edge cases covered
-- [ ] At least one hidden test case
-
-### Quiz Lessons
-
-- [ ] `type: "quiz"` is specified
-- [ ] Each question has unique id
-- [ ] MCQ questions have 3-4 options
-- [ ] Correct answers are accurate
-- [ ] Text questions have multiple acceptable answers
-- [ ] Multi-select indicates multiple answers expected
+- [ ] Instructions end with an unambiguous "Your task", with an example of
+      the exact expected output
+- [ ] The starter code runs, and fails the tests
+- [ ] Tests cover an edge case (0, empty input, negative numbers), and at
+      least one is hidden so hard-coding doesn't pass
+- [ ] Hints go from a nudge to nearly the answer
+- [ ] MCQ distractors are plausible mistakes, not jokes
+- [ ] Text questions accept every reasonable phrasing

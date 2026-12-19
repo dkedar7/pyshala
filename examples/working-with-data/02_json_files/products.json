@@ -1,0 +1,9 @@
+[
+  {"name": "Python Basics", "category": "Books", "price": 29.99, "stock": 14},
+  {"name": "Data Wrangling Handbook", "category": "Books", "price": 44.00, "stock": 3},
+  {"name": "Gel Pen Set", "category": "Stationery", "price": 6.50, "stock": 40},
+  {"name": "Dot Grid Notebook", "category": "Stationery", "price": 8.75, "stock": 9},
+  {"name": "Laptop Sleeve", "category": "Accessories", "price": 24.95, "stock": 2},
+  {"name": "USB-C Hub", "category": "Accessories", "price": 39.00, "stock": 6},
+  {"name": "Desk Lamp", "category": "Accessories", "price": 32.50, "stock": 0}
+]
