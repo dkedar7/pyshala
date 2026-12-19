@@ -81,8 +81,10 @@ def test_hidden_tests_not_in_client_state():
 
     fields = set(AppState.get_fields())
     assert "current_lesson_test_cases" not in fields
+    # Flags only; revealed_solution is filled on request, when allowed.
+    allowed = {"solution_mode", "solution_available", "revealed_solution"}
     leaky = [
-        name for name in fields
+        name for name in fields - allowed
         if "expected" in name or name.endswith("_test_cases") or "solution" in name
     ]
     assert leaky == []

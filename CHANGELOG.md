@@ -8,6 +8,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Run** button: run code with your own input (an optional input box for
+  `input()` calls) and see the output, without grading. **Submit** grades.
+  Shortcuts: Ctrl/Cmd+Enter submits, Ctrl/Cmd+Shift+Enter runs.
+- Progress, code and the dark-mode choice are saved in the browser
+  (`localStorage`). They survive refreshes and restarts, with no accounts.
+  Before, a refresh lost everything.
+- The home page shows each module's progress with a Start/Continue/Review
+  link to the first unfinished lesson, the overall progress, and a "Reset
+  progress" button.
+- Hints are revealed one at a time. Solutions can be revealed after a failed
+  submission (`show_solutions: after_attempt | always | never` in
+  config.yaml).
+- Failed tests say where the output differs, e.g. "Line 2 differs: expected
+  '3.0', got '3'", or "differs only in upper/lower case".
+- Responsive layout: lessons stack vertically on phones and narrow windows.
+- In dev mode, the home page lists problems in your lesson files.
+- Quiz questions and options render Markdown (inline code, bold, links).
+- After the last lesson of a module, a button leads back to all modules.
+- Browser tests (Playwright) in CI cover the full student flow.
 - `pyshala validate PATH`: checks a course and reports each problem with its
   file, field (or line number for YAML syntax errors) and a fix: typos in
   field names ("did you mean 'title'?"), missing data files, invalid regexes,
@@ -29,7 +48,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `solution:` (never sent to the browser), `hints:`, and a per-lesson
     `timeout:`.
 
+### Changed
+- `--app-name` and `--app-description` now override `title` and
+  `description` in config.yaml (and set the browser tab title). Before,
+  `--app-name` only changed the tab title, and the navbar always showed
+  config.yaml's title or "PyShala".
+- Requires Reflex 0.9 or newer.
+
 ### Fixed
+- In multi-select quiz questions, clicking an option's text did nothing;
+  the whole row is now clickable.
 - Lesson files are read as UTF-8 on every platform. On Windows, lessons with
   curly quotes, accents or non-Latin text crashed or showed garbled text.
 - `expected_output: 42` (a number in YAML) no longer crashes grading.

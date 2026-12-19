@@ -2,7 +2,8 @@
 
 import reflex as rx
 
-from ..components.code_editor import code_editor, editor_toolbar
+from ..components.code_editor import code_editor, editor_toolbar, keyboard_shortcuts, run_output
+from ..components.help_panel import help_panel
 from ..components.lesson_content import lesson_content, lesson_header
 from ..components.navbar import navbar
 from ..components.quiz_form import quiz_form, quiz_results_summary
@@ -38,31 +39,42 @@ def lesson_navigation() -> rx.Component:
         ),
         rx.spacer(),
         rx.cond(
-            AppState.lesson_completed & AppState.has_next_lesson,
-            rx.link(
-                rx.button(
-                    rx.hstack(
-                        rx.text("Next Lesson", font_size="0.8rem"),
+            AppState.has_next_lesson,
+            rx.cond(
+                AppState.lesson_completed,
+                rx.link(
+                    rx.button(
+                        rx.text("Next lesson", font_size="0.8rem"),
                         rx.icon("arrow-right", size=14),
-                        spacing="1",
+                        id="pyshala-next",
+                        color_scheme="green",
+                        size="2",
                     ),
-                    color_scheme="green",
-                    size="1",
+                    href=AppState.next_lesson_url,
                 ),
-                href=AppState.next_lesson_url,
+                rx.tooltip(
+                    rx.button(
+                        rx.text("Next lesson", font_size="0.8rem"),
+                        rx.icon("arrow-right", size=14),
+                        variant="outline",
+                        color_scheme="gray",
+                        size="2",
+                        disabled=True,
+                    ),
+                    content="Complete this lesson to unlock the next one (or pick any lesson in the sidebar)",
+                ),
             ),
             rx.cond(
-                AppState.has_next_lesson,
-                rx.button(
-                    rx.hstack(
-                        rx.text("Next Lesson", font_size="0.8rem"),
-                        rx.icon("arrow-right", size=14),
-                        spacing="1",
+                AppState.lesson_completed,
+                rx.link(
+                    rx.button(
+                        rx.icon("trophy", size=14),
+                        rx.text("Module complete: back to all modules", font_size="0.8rem"),
+                        id="pyshala-module-done",
+                        color_scheme="green",
+                        size="2",
                     ),
-                    variant="outline",
-                    color_scheme="gray",
-                    size="1",
-                    disabled=True,
+                    href="/",
                 ),
                 rx.box(),
             ),
@@ -72,27 +84,39 @@ def lesson_navigation() -> rx.Component:
     )
 
 
+PANE_HEIGHT = rx.breakpoints(initial="auto", md="calc(100vh - 44px)")
+PANE_WIDTH = rx.breakpoints(initial="100%", md="50%")
+
+
 def lesson_page() -> rx.Component:
     """Lesson viewer page component.
+
+    Two panes side by side on wide screens (instructions | editor), stacked
+    on phones and narrow windows.
 
     Returns:
         Lesson page component.
     """
     return rx.box(
+        keyboard_shortcuts(),
         navbar(),
         rx.hstack(
-            # Sidebar
-            sidebar(
-                module_name=AppState.current_module_name,
-                lessons=AppState.current_module_lessons,
-                module_id=AppState.current_module_id,
-                current_lesson_id=AppState.current_lesson_id,
-                completed_lessons=AppState.completed_lessons,
+            # Sidebar (hidden on narrow screens; use Previous/Next there)
+            rx.box(
+                sidebar(
+                    module_name=AppState.current_module_name,
+                    lessons=AppState.current_module_lessons,
+                    module_id=AppState.current_module_id,
+                    current_lesson_id=AppState.current_lesson_id,
+                    completed_lessons=AppState.completed_lessons,
+                ),
+                display=rx.breakpoints(initial="none", md="block"),
+                height="100%",
             ),
             # Main content area
             rx.box(
-                rx.hstack(
-                    # Left column - Instructions
+                rx.flex(
+                    # Instructions
                     rx.box(
                         rx.vstack(
                             lesson_header(
@@ -106,17 +130,17 @@ def lesson_page() -> rx.Component:
                             spacing="2",
                             align="start",
                         ),
-                        width="50%",
-                        padding="0.75rem",
+                        id="pyshala-instructions",
+                        width=PANE_WIDTH,
+                        padding="1rem",
                         overflow_y="auto",
-                        height="calc(100vh - 44px)",
+                        height=PANE_HEIGHT,
                         background=rx.cond(AppState.dark_mode, "#0f172a", "white"),
                     ),
-                    # Right column - Code editor/Quiz and results
+                    # Editor or quiz, and results
                     rx.box(
                         rx.cond(
                             AppState.current_lesson_type == "quiz",
-                            # Quiz content
                             rx.vstack(
                                 quiz_toolbar(),
                                 quiz_form(),
@@ -126,7 +150,6 @@ def lesson_page() -> rx.Component:
                                 spacing="2",
                                 align="start",
                             ),
-                            # Code content
                             rx.vstack(
                                 editor_toolbar(
                                     on_run=AppState.run_code,
@@ -136,9 +159,11 @@ def lesson_page() -> rx.Component:
                                 code_editor(
                                     code=AppState.current_code,
                                     on_change=AppState.set_code,
-                                    height="280px",
+                                    height="320px",
                                     editor_key=AppState.editor_key,
                                 ),
+                                run_output(),
+                                help_panel(),
                                 test_results(
                                     results=AppState.test_results,
                                     is_running=AppState.is_running,
@@ -152,17 +177,19 @@ def lesson_page() -> rx.Component:
                                 align="start",
                             ),
                         ),
-                        width="50%",
-                        padding="0.75rem",
+                        width=PANE_WIDTH,
+                        padding="1rem",
                         overflow_y="auto",
-                        height="calc(100vh - 44px)",
+                        height=PANE_HEIGHT,
                         background=rx.cond(AppState.dark_mode, "#1e293b", "#f9fafb"),
                     ),
+                    direction=rx.breakpoints(initial="column", md="row"),
                     width="100%",
                     spacing="0",
                     align="start",
                 ),
                 flex="1",
+                min_width="0",
                 width="100%",
             ),
             width="100%",
@@ -170,6 +197,8 @@ def lesson_page() -> rx.Component:
             align="start",
         ),
         width="100%",
-        height="100vh",
-        overflow="hidden",
+        min_height="100vh",
+        height=rx.breakpoints(initial="auto", md="100vh"),
+        overflow=rx.breakpoints(initial="visible", md="hidden"),
+        background=rx.cond(AppState.dark_mode, "#0f172a", "white"),
     )

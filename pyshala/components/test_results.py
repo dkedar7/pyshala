@@ -33,6 +33,10 @@ def test_result_item(result: TestResultInfo) -> rx.Component:
                         rx.cond(AppState.dark_mode, "#fca5a5", "#991b1b"),
                     ),
                 ),
+                rx.cond(
+                    result.hidden,
+                    rx.badge("hidden", color_scheme="gray", variant="soft", size="1"),
+                ),
                 rx.spacer(),
                 rx.badge(
                     rx.cond(result.passed, "PASSED", "FAILED"),
@@ -46,6 +50,22 @@ def test_result_item(result: TestResultInfo) -> rx.Component:
             rx.cond(
                 ~result.passed,
                 rx.vstack(
+                    # Where the output first differs
+                    rx.cond(
+                        result.hint != "",
+                        rx.hstack(
+                            rx.icon("search", size=12, color=rx.cond(AppState.dark_mode, "#fbbf24", "#b45309")),
+                            rx.text(
+                                result.hint,
+                                font_size="0.75rem",
+                                font_weight="500",
+                                color=rx.cond(AppState.dark_mode, "#fde68a", "#92400e"),
+                            ),
+                            spacing="1",
+                            align="center",
+                            class_name="pyshala-diff-hint",
+                        ),
+                    ),
                     # Expected output
                     rx.cond(
                         result.expected_output != "",
@@ -234,7 +254,13 @@ def test_results(
                                 color=rx.cond(AppState.dark_mode, "#6b7280", "#9ca3af"),
                             ),
                             rx.text(
-                                "Click 'Run Code' to test your solution",
+                                rx.cond(
+                                    AppState.current_lesson_test_count > 0,
+                                    "Press Submit (Ctrl+Enter) to check your code against "
+                                    + AppState.current_lesson_test_count.to_string()
+                                    + rx.cond(AppState.current_lesson_test_count == 1, " test", " tests"),
+                                    "Press Submit (Ctrl+Enter) to complete this lesson",
+                                ),
                                 color=rx.cond(AppState.dark_mode, "#9ca3af", "#6b7280"),
                                 font_size="0.75rem",
                             ),
@@ -253,7 +279,7 @@ def test_results(
                     rx.hstack(
                         rx.icon("party-popper", size=16, color="#10b981"),
                         rx.text(
-                            "All tests passed!",
+                            "All tests passed! Lesson complete.",
                             font_weight="500",
                             font_size="0.8rem",
                             color=rx.cond(AppState.dark_mode, "#34d399", "#065f46"),
@@ -261,6 +287,7 @@ def test_results(
                         spacing="1",
                         align="center",
                     ),
+                    id="pyshala-success",
                     padding="0.5rem",
                     background=rx.cond(AppState.dark_mode, "#064e3b", "#d1fae5"),
                     border_radius="0.25rem",
@@ -274,9 +301,14 @@ def test_results(
                 ),
                 rx.fragment(),
             ),
+            rx.cond(
+                AppState.error_message != "",
+                rx.callout(AppState.error_message, icon="triangle-alert", color_scheme="red", size="1", width="100%"),
+            ),
             width="100%",
             spacing="2",
         ),
+        id="pyshala-results",
         width="100%",
         padding="0.75rem",
         background=rx.cond(AppState.dark_mode, "#1e293b", "white"),

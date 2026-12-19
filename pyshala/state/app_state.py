@@ -1,13 +1,25 @@
-"""Application state management."""
+"""Application state management.
+
+Everything in ``AppState`` is synced to the browser. Keep secrets (hidden
+test cases, solutions before they are revealed) out of state fields: read
+them from the lesson loader inside event handlers instead.
+"""
 
 from __future__ import annotations
+
+import json
+import os
 
 import reflex as rx
 from pydantic import BaseModel
 
 from ..services.config_loader import get_app_config
-from ..services.local_executor import get_local_executor
+from ..services.grading import explain_mismatch
 from ..services.lesson_loader import get_lesson_loader
+from ..services.local_executor import get_local_executor
+
+# Keep browser storage bounded.
+_MAX_DRAFTS = 500
 
 
 class ModuleInfo(BaseModel):
@@ -18,6 +30,9 @@ class ModuleInfo(BaseModel):
     order: int = 0
     lesson_count: int = 0
     first_lesson_id: str = ""
+    lesson_ids: list[str] = []
+    completed_count: int = 0
+    continue_lesson_id: str = ""
 
 
 class LessonInfo(BaseModel):
@@ -29,7 +44,7 @@ class LessonInfo(BaseModel):
 
 
 class TestCaseInfo(BaseModel):
-    """Test case information."""
+    """Test case information (kept for backward compatibility; not in state)."""
     stdin: str = ""
     expected_output: str = ""
     description: str = ""
@@ -45,6 +60,8 @@ class TestResultInfo(BaseModel):
     expected_output: str = ""
     actual_output: str = ""
     error_message: str = ""
+    hint: str = ""  # where the output first differs
+    hidden: bool = False
 
 
 class QuestionOptionInfo(BaseModel):
@@ -70,11 +87,33 @@ class QuestionResultInfo(BaseModel):
     correct_answer: list[str] = []
 
 
+class IssueInfo(BaseModel):
+    """A lesson problem shown to course authors."""
+    file: str = ""
+    location: str = ""
+    message: str = ""
+    severity: str = "error"
+
+
+def _loads(raw: str, default):
+    try:
+        value = json.loads(raw) if raw else default
+    except (TypeError, ValueError):
+        return default
+    return value if isinstance(value, type(default)) else default
+
+
 class AppState(rx.State):
     """Global application state."""
 
+    # Browser storage: survives refreshes and restarts, no accounts needed.
+    progress_store: str = rx.LocalStorage("[]", name="pyshala_progress", sync=True)
+    drafts_store: str = rx.LocalStorage("{}", name="pyshala_drafts")
+    theme_store: str = rx.LocalStorage("", name="pyshala_theme", sync=True)
+
     # Module list for home page
     modules: list[ModuleInfo] = []
+    course_issues: list[IssueInfo] = []
 
     # Current module details
     current_module_id: str = ""
@@ -94,14 +133,13 @@ class AppState(rx.State):
     # Only the count is client-visible: test inputs and expected outputs stay
     # on the server so hidden tests stay hidden.
     current_lesson_test_count: int = 0
-
-    # Progress tracking
-    completed_lessons: list[str] = []
+    loaded_revision: int = 0
 
     # Code editor state
     current_code: str = ""
     starter_code: str = ""
     editor_reset_count: int = 0  # Increment to force editor re-mount on reset
+    code_lesson_key: str = ""  # lesson the editor content belongs to
 
     # Test execution state
     is_running: bool = False
@@ -109,13 +147,27 @@ class AppState(rx.State):
     tests_all_passed: bool = False
     tests_passed_count: int = 0
     tests_total_count: int = 0
+    failed_attempts: int = 0
+
+    # Free-form run (no grading)
+    run_stdin: str = ""
+    show_stdin: bool = False
+    run_stdout: str = ""
+    run_stderr: str = ""
+    run_status: str = ""  # "", "ok", "error", "timeout", "limit"
+    run_message: str = ""
+
+    # Hints and solution
+    current_hints: list[str] = []
+    hints_shown: int = 0
+    solution_available: bool = False
+    revealed_solution: str = ""
 
     # Error handling
     error_message: str = ""
 
     # UI state
     sidebar_collapsed: bool = False
-    dark_mode: bool = False
 
     # Quiz state
     current_lesson_type: str = "code"  # "code" or "quiz"
@@ -134,6 +186,51 @@ class AppState(rx.State):
     app_about_url: str = "https://github.com/dkedar7/pyshala"
     app_about_text: str = "About"
     app_icon: str = "graduation-cap"
+    solution_mode: str = "after_attempt"
+
+    # ------------------------------------------------------------------
+    # Persistence helpers
+
+    @rx.var
+    def completed_lessons(self) -> list[str]:
+        """Lessons completed in this browser ("module/lesson")."""
+        return [str(x) for x in _loads(self.progress_store, [])]
+
+    @rx.var
+    def dark_mode(self) -> bool:
+        return self.theme_store == "dark"
+
+    def _mark_completed(self, full_id: str) -> None:
+        done = self.completed_lessons
+        if full_id not in done:
+            self.progress_store = json.dumps(done + [full_id])
+
+    def _drafts(self) -> dict:
+        return _loads(self.drafts_store, {})
+
+    def _write_draft(self, key: str, code: str) -> None:
+        if not key:
+            return
+        drafts = self._drafts()
+        if code == self.starter_code or not code.strip():
+            if key not in drafts:
+                return
+            drafts.pop(key, None)
+        else:
+            drafts.pop(key, None)
+            drafts[key] = code  # re-insert so the newest drafts are kept
+            while len(drafts) > _MAX_DRAFTS:
+                drafts.pop(next(iter(drafts)))
+        self.drafts_store = json.dumps(drafts)
+
+    def reset_progress(self) -> None:
+        """Forget completed lessons and saved code in this browser."""
+        self.progress_store = "[]"
+        self.drafts_store = "{}"
+        self.load_modules()
+
+    # ------------------------------------------------------------------
+    # Loading
 
     def load_config(self) -> None:
         """Load app configuration from config.yaml."""
@@ -144,40 +241,50 @@ class AppState(rx.State):
         self.app_about_url = config.about_url
         self.app_about_text = config.about_text
         self.app_icon = config.icon
+        self.solution_mode = config.show_solutions
 
     def toggle_theme(self) -> None:
-        """Toggle between light and dark theme."""
-        self.dark_mode = not self.dark_mode
+        """Toggle between light and dark theme (remembered in the browser)."""
+        self.theme_store = "light" if self.dark_mode else "dark"
 
     def load_modules(self) -> None:
-        """Load all modules from the lesson loader."""
+        """Load all modules (with this browser's progress)."""
         loader = get_lesson_loader()
-        modules = loader.get_all_modules()
-
-        self.modules = [
-            ModuleInfo(
-                id=m.id,
-                name=m.name,
-                description=m.description,
-                order=m.order,
-                lesson_count=len(m.lessons),
-                first_lesson_id=m.lessons[0].id if m.lessons else "",
+        done = set(self.completed_lessons)
+        modules = []
+        for m in loader.get_all_modules():
+            ids = [lesson.id for lesson in m.lessons]
+            completed = [i for i in ids if f"{m.id}/{i}" in done]
+            next_up = next((i for i in ids if f"{m.id}/{i}" not in done), ids[0] if ids else "")
+            modules.append(
+                ModuleInfo(
+                    id=m.id,
+                    name=m.name,
+                    description=m.description,
+                    order=m.order,
+                    lesson_count=len(ids),
+                    first_lesson_id=ids[0] if ids else "",
+                    lesson_ids=ids,
+                    completed_count=len(completed),
+                    continue_lesson_id=next_up,
+                )
             )
-            for m in modules
-        ]
+        self.modules = modules
+
+        show_issues = os.getenv("PYSHALA_ENV", "dev") != "prod" and os.getenv(
+            "PYSHALA_SHOW_ISSUES", "1"
+        ) != "0"
+        self.course_issues = [
+            IssueInfo(file=i.file, location=i.location, message=i.message, severity=i.severity)
+            for i in loader.issues
+        ] if show_issues else []
 
     def load_progress(self) -> None:
-        """Progress is session-based only, no database loading."""
-        # Progress resets on browser refresh - each session starts fresh
-        # This avoids conflicts between multiple users on shared deployments
-        pass
+        """Kept for compatibility: progress now lives in browser storage."""
+        _loads(self.progress_store, [])
 
     def _load_module(self, module_id: str) -> None:
         """Load a specific module by ID."""
-        # Skip if already on this module
-        if self.current_module_id == module_id and self.current_module_lessons:
-            return
-
         loader = get_lesson_loader()
         module = loader.get_module(module_id)
 
@@ -205,99 +312,105 @@ class AppState(rx.State):
 
     def load_lesson_from_route(self) -> None:
         """Load lesson based on URL parameters."""
-        # Using router.page.params despite deprecation warning
-        # router.url doesn't support dynamic route params yet (Reflex issue #5689)
-        module_id = self.router.page.params.get("module_id", "")
-        lesson_id = self.router.page.params.get("lesson_id", "")
+        params = self.router.page.params
+        module_id = params.get("module_id", "")
+        lesson_id = params.get("lesson_id", "")
         if module_id and lesson_id:
             self._load_lesson(module_id, lesson_id)
 
     def _load_lesson(self, module_id: str, lesson_id: str) -> None:
         """Load a specific lesson by module and lesson ID."""
-        # Skip if already on this lesson to preserve user's code and test results
-        if self.current_module_id == module_id and self.current_lesson_id == lesson_id:
+        loader = get_lesson_loader()
+        # Keep the student's work when revisiting the same, unchanged lesson.
+        if (
+            self.current_module_id == module_id
+            and self.current_lesson_id == lesson_id
+            and self.loaded_revision == loader.revision
+        ):
             return
 
-        loader = get_lesson_loader()
+        # Save what was typed in the previous lesson before switching.
+        if self.code_lesson_key:
+            self._write_draft(self.code_lesson_key, self.current_code)
+
         lesson = loader.get_lesson(module_id, lesson_id)
         module = loader.get_module(module_id)
+        self.loaded_revision = loader.revision
 
-        if lesson and module:
-            # Find lesson index
-            lesson_index = 0
-            for i, l in enumerate(module.lessons):
-                if l.id == lesson_id:
-                    lesson_index = i
-                    break
-
-            # Set lesson details
-            self.current_lesson_id = lesson.id
-            self.current_lesson_title = lesson.title
-            self.current_lesson_description = lesson.description
-            self.current_lesson_instructions = lesson.instructions
-            self.current_lesson_order = lesson.order
-            self.current_lesson_index = lesson_index
-            self.current_lesson_total = len(module.lessons)
-            self.current_lesson_test_count = len(lesson.test_cases)
-
-            # Set module details
-            self.current_module_id = module.id
-            self.current_module_name = module.name
-            self.current_module_description = module.description
-            self.current_module_lessons = [
-                LessonInfo(
-                    id=l.id,
-                    title=l.title,
-                    description=l.description,
-                    order=l.order,
-                )
-                for l in module.lessons
-            ]
-
-            # Set lesson type
-            self.current_lesson_type = lesson.lesson_type
-
-            # Set code editor content (for code lessons)
-            self.starter_code = lesson.starter_code
-            self.current_code = lesson.starter_code
-
-            # Reset test results
-            self.test_results = []
-            self.tests_all_passed = False
-            self.tests_passed_count = 0
-            self.tests_total_count = 0
-            self.error_message = ""
-
-            # Load questions for quiz lessons
-            self.current_questions = [
-                QuestionInfo(
-                    id=q.id,
-                    type=q.type,
-                    text=q.text,
-                    options=[
-                        QuestionOptionInfo(id=opt.id, text=opt.text)
-                        for opt in q.options
-                    ],
-                    multi_select=q.multi_select,
-                )
-                for q in lesson.questions
-            ]
-
-            # Reset quiz state
-            self.quiz_responses = {}
-            self.quiz_results = {}
-            self.quiz_submitted = False
-            self.quiz_all_correct = False
-            self.quiz_correct_count = 0
-            self.quiz_total_count = 0
-        else:
+        if not (lesson and module):
             self.current_lesson_id = ""
             self.current_lesson_title = ""
             self.error_message = f"Lesson not found: {module_id}/{lesson_id}"
+            return
+
+        lesson_index = next(
+            (i for i, l in enumerate(module.lessons) if l.id == lesson_id), 0
+        )
+        full_id = f"{module.id}/{lesson.id}"
+
+        self.error_message = ""
+        self.current_lesson_id = lesson.id
+        self.current_lesson_title = lesson.title
+        self.current_lesson_description = lesson.description
+        self.current_lesson_instructions = lesson.instructions
+        self.current_lesson_order = lesson.order
+        self.current_lesson_index = lesson_index
+        self.current_lesson_total = len(module.lessons)
+        self.current_lesson_test_count = len(lesson.test_cases)
+        self._load_module(module_id)
+        self.current_lesson_type = lesson.lesson_type
+
+        # Editor: restore this browser's draft, else the starter code.
+        self.starter_code = lesson.starter_code
+        self.current_code = self._drafts().get(full_id, lesson.starter_code)
+        self.code_lesson_key = full_id
+        self.editor_reset_count = self.editor_reset_count + 1
+
+        # Results and run output
+        self.test_results = []
+        self.tests_all_passed = False
+        self.tests_passed_count = 0
+        self.tests_total_count = 0
+        self.failed_attempts = 0
+        self.run_stdout = ""
+        self.run_stderr = ""
+        self.run_status = ""
+        self.run_message = ""
+
+        # Hints and solution (the solution itself is fetched on request)
+        self.current_hints = list(lesson.hints)
+        self.hints_shown = 0
+        self.solution_available = bool(lesson.solution)
+        self.revealed_solution = ""
+
+        # Quiz
+        self.current_questions = [
+            QuestionInfo(
+                id=q.id,
+                type=q.type,
+                text=q.text,
+                options=[QuestionOptionInfo(id=o.id, text=o.text) for o in q.options],
+                multi_select=q.multi_select,
+            )
+            for q in lesson.questions
+        ]
+        self.quiz_responses = {}
+        self.quiz_results = {}
+        self.quiz_submitted = False
+        self.quiz_all_correct = False
+        self.quiz_correct_count = 0
+        self.quiz_total_count = 0
+
+    # ------------------------------------------------------------------
+    # Editor
 
     def set_code(self, code: str) -> None:
         """Update the current code in the editor."""
         self.current_code = code
+
+    def save_draft(self, _code: str = "") -> None:
+        """Persist the editor content (called debounced while typing)."""
+        self._write_draft(self.code_lesson_key, self.current_code)
 
     def toggle_sidebar(self) -> None:
         """Toggle sidebar visibility."""
@@ -306,25 +419,71 @@ class AppState(rx.State):
     def reset_code(self) -> None:
         """Reset code to starter code."""
         self.current_code = self.starter_code
+        self._write_draft(self.code_lesson_key, self.starter_code)
         self.editor_reset_count = self.editor_reset_count + 1  # Force editor re-mount
         self.test_results = []
         self.tests_all_passed = False
         self.tests_passed_count = 0
         self.tests_total_count = 0
+        self.run_status = ""
+        self.run_stdout = ""
+        self.run_stderr = ""
+        self.run_message = ""
+
+    def toggle_stdin(self) -> None:
+        self.show_stdin = not self.show_stdin
+
+    def set_run_stdin(self, value: str) -> None:
+        self.run_stdin = value
+
+    def clear_run_output(self) -> None:
+        self.run_status = ""
+        self.run_stdout = ""
+        self.run_stderr = ""
+        self.run_message = ""
+
+    # ------------------------------------------------------------------
+    # Hints and solution
+
+    def show_next_hint(self) -> None:
+        if self.hints_shown < len(self.current_hints):
+            self.hints_shown = self.hints_shown + 1
+
+    @rx.var
+    def visible_hints(self) -> list[str]:
+        return self.current_hints[: self.hints_shown]
+
+    @rx.var
+    def has_more_hints(self) -> bool:
+        return self.hints_shown < len(self.current_hints)
+
+    @rx.var
+    def can_reveal_solution(self) -> bool:
+        if not self.solution_available or self.solution_mode == "never":
+            return False
+        if self.solution_mode == "always":
+            return True
+        return self.failed_attempts > 0 or self.lesson_completed
+
+    def reveal_solution(self) -> None:
+        """Send the solution to the browser, only if the course allows it now."""
+        if not self.can_reveal_solution:
+            return
+        lesson = get_lesson_loader().get_lesson(self.current_module_id, self.current_lesson_id)
+        self.revealed_solution = lesson.solution if lesson else ""
+
+    def hide_solution(self) -> None:
+        self.revealed_solution = ""
+
+    # ------------------------------------------------------------------
+    # Quiz
 
     def set_mcq_response(self, question_id: str, option_id: str, multi_select: bool) -> None:
         """Handle MCQ option selection."""
         if multi_select:
-            # Toggle selection for checkboxes
-            current = self.quiz_responses.get(question_id, [])
-            if option_id in current:
-                current = [x for x in current if x != option_id]
-            else:
-                current = current + [option_id]
-            self.quiz_responses = {**self.quiz_responses, question_id: current}
+            self.set_mcq_response_multi(question_id, option_id)
         else:
-            # Replace selection for radio buttons
-            self.quiz_responses = {**self.quiz_responses, question_id: [option_id]}
+            self.set_mcq_response_single(question_id, option_id)
 
     def set_mcq_response_single(self, question_id: str, option_id: str) -> None:
         """Handle single-select MCQ option selection (radio buttons)."""
@@ -345,33 +504,27 @@ class AppState(rx.State):
 
     def set_text_response(self, question_id: str, value: str) -> None:
         """Handle text input response."""
+        if self.quiz_submitted:
+            return
         self.quiz_responses = {**self.quiz_responses, question_id: [value]}
 
     def submit_quiz(self) -> None:
-        """Validate quiz responses and show results."""
-        loader = get_lesson_loader()
-        lesson = loader.get_lesson(self.current_module_id, self.current_lesson_id)
-
+        """Grade quiz responses on the server and show results."""
+        lesson = get_lesson_loader().get_lesson(self.current_module_id, self.current_lesson_id)
         if not lesson:
             return
 
         results = {}
         correct_count = 0
-
         for question in lesson.questions:
             user_answer = self.quiz_responses.get(question.id, [])
-
             if question.type == "mcq":
-                # Exact match of selected options
                 is_correct = set(user_answer) == set(question.correct)
-            else:  # text
-                # Case-insensitive match against any acceptable answer
-                user_text = user_answer[0].strip().lower() if user_answer else ""
-                is_correct = user_text in [ans.strip().lower() for ans in question.correct]
-
+            else:
+                user_text = " ".join(user_answer[0].split()).casefold() if user_answer else ""
+                is_correct = user_text in [" ".join(a.split()).casefold() for a in question.correct]
             if is_correct:
                 correct_count += 1
-
             results[question.id] = QuestionResultInfo(
                 question_id=question.id,
                 correct=is_correct,
@@ -384,12 +537,8 @@ class AppState(rx.State):
         self.quiz_correct_count = correct_count
         self.quiz_total_count = len(lesson.questions)
         self.quiz_all_correct = correct_count == len(lesson.questions)
-
-        # Mark as completed if all correct
         if self.quiz_all_correct:
-            full_id = f"{self.current_module_id}/{self.current_lesson_id}"
-            if full_id not in self.completed_lessons:
-                self.completed_lessons = self.completed_lessons + [full_id]
+            self._mark_completed(f"{self.current_module_id}/{self.current_lesson_id}")
 
     def reset_quiz(self) -> None:
         """Reset quiz state for retry."""
@@ -400,62 +549,113 @@ class AppState(rx.State):
         self.quiz_correct_count = 0
         self.quiz_total_count = 0
 
+    # ------------------------------------------------------------------
+    # Running code
+
+    @rx.event(background=True)
+    async def run_scratch(self) -> None:
+        """Run the student's code with their own input, without grading."""
+        async with self:
+            if self.is_running:
+                return
+            self.is_running = True
+            self.run_status = ""
+            module_id = self.current_module_id
+            lesson_id = self.current_lesson_id
+            code = self.current_code
+            stdin = self.run_stdin
+            self._write_draft(self.code_lesson_key, code)
+
+        try:
+            lesson = get_lesson_loader().get_lesson(module_id, lesson_id)
+            result = await get_local_executor().execute(
+                source_code=code,
+                stdin=stdin,
+                data_files=lesson.data_files if lesson else [],
+                timeout=lesson.timeout if lesson else None,
+            )
+            async with self:
+                self.run_stdout = result.stdout
+                self.run_stderr = result.stderr
+                if result.timed_out:
+                    self.run_status, self.run_message = "timeout", result.error_message
+                elif result.output_limit_exceeded:
+                    self.run_status, self.run_message = "limit", result.error_message
+                elif result.is_success:
+                    self.run_status, self.run_message = "ok", ""
+                else:
+                    self.run_status = "error"
+                    self.run_message = "" if result.stderr else result.error_message
+                self.is_running = False
+        except Exception as e:  # pragma: no cover - defensive
+            async with self:
+                self.run_status = "error"
+                self.run_message = f"Could not run code: {e}"
+                self.is_running = False
+
     @rx.event(background=True)
     async def run_code(self) -> None:
-        """Execute the current code against test cases."""
-        # Check if already running and set running state
+        """Grade the current code against the lesson's test cases."""
         async with self:
             if self.is_running:
                 return
             self.is_running = True
             self.test_results = []
+            self.error_message = ""
             module_id = self.current_module_id
             lesson_id = self.current_lesson_id
             code = self.current_code
+            self._write_draft(self.code_lesson_key, code)
 
         try:
-            executor = get_local_executor()
-            loader = get_lesson_loader()
-
             # Test cases come from the server-side lesson, never from client
             # state, so hidden tests cannot be read or tampered with.
-            lesson = loader.get_lesson(module_id, lesson_id)
+            lesson = get_lesson_loader().get_lesson(module_id, lesson_id)
             if lesson is None:
                 raise LookupError(f"Lesson not found: {module_id}/{lesson_id}")
-            data_files = lesson.data_files
-            test_cases_dict = [tc.to_dict() for tc in lesson.test_cases]
-
-            # Run tests (this is the async operation outside state lock)
-            results = await executor.run_tests(
+            results = await get_local_executor().run_tests(
                 source_code=code,
-                test_cases=test_cases_dict,
-                data_files=data_files,
+                test_cases=[tc.to_dict() for tc in lesson.test_cases],
+                data_files=lesson.data_files,
+                timeout=lesson.timeout,
             )
 
-            # Store results back in state
-            async with self:
-                self.test_results = [
+            infos = []
+            for tr in results.test_results:
+                tc = lesson.test_cases[tr.test_index]
+                hint = ""
+                if (
+                    not tr.passed
+                    and not tr.hidden
+                    and not tr.error_message
+                    and tc.match == "exact"
+                    and not tc.check
+                ):
+                    hint = explain_mismatch(tr.actual_output, tr.expected_output)
+                infos.append(
                     TestResultInfo(
                         test_index=tr.test_index,
                         description=tr.description,
                         passed=tr.passed,
-                        stdin=tr.stdin if not tr.hidden else "[hidden]",
-                        expected_output=tr.expected_output if not tr.hidden else "[hidden]",
+                        stdin="" if tr.hidden else tr.stdin,
+                        expected_output="" if tr.hidden else tr.expected_output,
                         actual_output=tr.actual_output,
                         error_message=tr.error_message,
+                        hint=hint,
+                        hidden=tr.hidden,
                     )
-                    for tr in results.test_results
-                ]
+                )
+
+            async with self:
+                self.test_results = infos
                 self.tests_all_passed = results.all_passed
                 self.tests_passed_count = results.passed_count
                 self.tests_total_count = results.total_tests
-                self.is_running = False
-
-                # Mark as completed if all tests pass (session-only, not persisted)
                 if results.all_passed and module_id and lesson_id:
-                    full_id = f"{module_id}/{lesson_id}"
-                    if full_id not in self.completed_lessons:
-                        self.completed_lessons = self.completed_lessons + [full_id]
+                    self._mark_completed(f"{module_id}/{lesson_id}")
+                else:
+                    self.failed_attempts = self.failed_attempts + 1
+                self.is_running = False
 
         except Exception as e:
             async with self:
@@ -465,6 +665,9 @@ class AppState(rx.State):
                 self.tests_passed_count = 0
                 self.tests_total_count = 0
                 self.is_running = False
+
+    # ------------------------------------------------------------------
+    # Navigation
 
     @rx.var
     def has_next_lesson(self) -> bool:
@@ -479,23 +682,17 @@ class AppState(rx.State):
     @rx.var
     def next_lesson_url(self) -> str:
         """Get the next lesson URL or empty string."""
-        if not self.has_next_lesson:
-            return ""
         next_idx = self.current_lesson_index + 1
-        if next_idx < len(self.current_module_lessons):
-            next_lesson = self.current_module_lessons[next_idx]
-            return f"/lesson/{self.current_module_id}/{next_lesson.id}"
+        if 0 <= next_idx < len(self.current_module_lessons):
+            return f"/lesson/{self.current_module_id}/{self.current_module_lessons[next_idx].id}"
         return ""
 
     @rx.var
     def previous_lesson_url(self) -> str:
         """Get the previous lesson URL or empty string."""
-        if not self.has_previous_lesson:
-            return ""
         prev_idx = self.current_lesson_index - 1
-        if prev_idx >= 0 and prev_idx < len(self.current_module_lessons):
-            prev_lesson = self.current_module_lessons[prev_idx]
-            return f"/lesson/{self.current_module_id}/{prev_lesson.id}"
+        if 0 <= prev_idx < len(self.current_module_lessons):
+            return f"/lesson/{self.current_module_id}/{self.current_module_lessons[prev_idx].id}"
         return ""
 
     @rx.var
@@ -505,10 +702,19 @@ class AppState(rx.State):
 
     @rx.var
     def editor_key(self) -> str:
-        """Get a unique key for the code editor to force re-mount on lesson change or reset."""
+        """Unique key that re-mounts the editor on lesson change or reset."""
         return f"{self.current_module_id}-{self.current_lesson_id}-{self.editor_reset_count}"
 
     @rx.var
     def lesson_completed(self) -> bool:
-        """Check if the current lesson is completed (code tests passed or quiz all correct)."""
-        return self.tests_all_passed or self.quiz_all_correct
+        """The current lesson was completed now or earlier in this browser."""
+        full_id = f"{self.current_module_id}/{self.current_lesson_id}"
+        return self.tests_all_passed or self.quiz_all_correct or full_id in self.completed_lessons
+
+    @rx.var
+    def total_lessons(self) -> int:
+        return sum(m.lesson_count for m in self.modules)
+
+    @rx.var
+    def total_completed(self) -> int:
+        return sum(m.completed_count for m in self.modules)

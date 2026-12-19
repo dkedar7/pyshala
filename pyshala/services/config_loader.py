@@ -72,11 +72,13 @@ class ConfigLoader:
             try:
                 with open(self._config_path, encoding="utf-8") as f:
                     data = yaml.safe_load(f) or {}
+                if not isinstance(data, dict):
+                    data = {}
                 self._config = AppConfig.from_dict(data)
             except (OSError, UnicodeDecodeError, yaml.YAMLError):
-                self._config = AppConfig()
+                self._config = AppConfig.from_dict({})
         else:
-            self._config = AppConfig()
+            self._config = AppConfig.from_dict({})
 
         return self._config
 

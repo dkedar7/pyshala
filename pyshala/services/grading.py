@@ -59,3 +59,41 @@ def describe_check_failure(stderr: str) -> str:
         detail = last[len("AssertionError"):].lstrip(": ").strip()
         return f"Check failed: {detail}" if detail else "Check failed."
     return "\n".join(lines[-6:])
+
+
+def _show(line: str) -> str:
+    return repr(line) if line.strip() != line or not line else f"'{line}'"
+
+
+def explain_mismatch(actual: str, expected: str) -> str:
+    """One sentence pointing at the first difference between two outputs.
+
+    Students compare outputs by eye and miss a trailing space, a capital
+    letter or a missing line; this says where to look.
+    """
+    a_lines = actual.replace("\r\n", "\n").rstrip("\n").split("\n") if actual.strip() else []
+    e_lines = expected.replace("\r\n", "\n").rstrip("\n").split("\n") if expected.strip() else []
+    if not a_lines and e_lines:
+        return "Your program printed nothing."
+    if a_lines and not e_lines:
+        return "This test expects no output."
+    for i, (a, e) in enumerate(zip(a_lines, e_lines), start=1):
+        if a == e:
+            continue
+        where = f"Line {i}" if len(e_lines) > 1 or len(a_lines) > 1 else "The output"
+        if a.strip() == e.strip():
+            return f"{where} has extra or missing spaces at the start or end."
+        if " ".join(a.split()) == " ".join(e.split()):
+            return f"{where} has different spacing between words."
+        if a.casefold() == e.casefold():
+            return f"{where} differs only in upper/lower case: expected {_show(e)}, got {_show(a)}."
+        return f"{where} differs: expected {_show(e)}, got {_show(a)}."
+    if len(a_lines) < len(e_lines):
+        missing = len(e_lines) - len(a_lines)
+        return (
+            f"Your output stops early: {missing} line(s) missing, starting with "
+            f"{_show(e_lines[len(a_lines)])}."
+        )
+    if len(a_lines) > len(e_lines):
+        return f"Your output has {len(a_lines) - len(e_lines)} extra line(s), starting with {_show(a_lines[len(e_lines)])}."
+    return ""

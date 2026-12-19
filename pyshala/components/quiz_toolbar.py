@@ -15,6 +15,7 @@ def quiz_toolbar() -> rx.Component:
                 spacing="1",
             ),
             on_click=AppState.submit_quiz,
+            id="pyshala-quiz-submit",
             disabled=AppState.quiz_submitted,
             color_scheme="green",
             size="1",

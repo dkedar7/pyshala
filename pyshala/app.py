@@ -45,8 +45,8 @@ class PyShala:
         max_execution_time: float = 10.0,
         python_path: Optional[str] = None,
         loglevel: str = "info",
-        app_name: str = "Learn Python",
-        app_description: str = "Interactive lessons with hands-on coding exercises and instant feedback",
+        app_name: Optional[str] = None,
+        app_description: Optional[str] = None,
     ):
         """Initialize the PyShala application.
 
@@ -61,8 +61,10 @@ class PyShala:
             python_path: Path to Python interpreter for code execution.
                         Defaults to the current Python interpreter.
             loglevel: Logging level (debug, info, warning, error).
-            app_name: Application name displayed in the UI.
-            app_description: Application description displayed on the home page.
+            app_name: Application name shown in the navbar and browser tab.
+                Overrides ``title`` in config.yaml (default: "PyShala").
+            app_description: Description shown on the home page. Overrides
+                ``description`` in config.yaml.
         """
         self.using_sample_lessons = False
         if lessons_path is None:
@@ -101,8 +103,15 @@ class PyShala:
         env["LESSONS_PATH"] = self.lessons_path
         env["MAX_EXECUTION_TIME"] = str(self.max_execution_time)
         env["PYTHON_PATH"] = self.python_path
-        env["APP_NAME"] = self.app_name
-        env["APP_DESCRIPTION"] = self.app_description
+        env["PYSHALA_ENV"] = getattr(self, "_env_mode", None) or "dev"
+        if self.app_name:
+            env["APP_NAME"] = self.app_name
+        else:
+            env.pop("APP_NAME", None)
+        if self.app_description:
+            env["APP_DESCRIPTION"] = self.app_description
+        else:
+            env.pop("APP_DESCRIPTION", None)
         return env
 
     def _get_pyshala_dir(self) -> Path:
@@ -150,6 +159,7 @@ class PyShala:
         Returns:
             The Reflex server's exit code (non-zero if it failed to start).
         """
+        self._env_mode = env or "dev"
         env_vars = self._setup_environment()
         workspace = self._prepare_workspace()
 
@@ -164,7 +174,7 @@ class PyShala:
             cmd.append("--env")
             cmd.append("prod")
 
-        print(f"Starting {self.app_name}...")
+        print(f"Starting {self.app_name or 'PyShala'}...")
         print(f"  Lessons: {self.lessons_path}")
         if self.using_sample_lessons:
             print(

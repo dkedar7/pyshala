@@ -10,8 +10,10 @@ from .state.app_state import AppState
 
 
 def get_app_name() -> str:
-    """Get the application name from environment or default."""
-    return os.getenv("APP_NAME", "Learn Python")
+    """App name for page titles: CLI flag, then config.yaml, then default."""
+    from .services.config_loader import get_app_config
+
+    return get_app_config().title
 
 
 # Custom CSS for global styles
@@ -32,7 +34,7 @@ app = rx.App(
 
 # Add routes
 # Using on_load instead of on_mount ensures data reloads on every navigation
-app.add_page(index, route="/", title=f"{APP_NAME} - Learn Python")
+app.add_page(index, route="/", title=APP_NAME, on_load=[AppState.load_config, AppState.load_modules])
 app.add_page(
     lesson_page,
     route="/lesson/[module_id]/[lesson_id]",

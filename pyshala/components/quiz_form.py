@@ -5,6 +5,23 @@ import reflex as rx
 from ..state.app_state import AppState, QuestionInfo, QuestionOptionInfo, QuestionResultInfo
 
 
+def inline_markdown(text, prefix, **style) -> rx.Component:
+    """Render quiz text as markdown (inline code, bold, links) after a prefix."""
+    return rx.hstack(
+        rx.text(prefix, as_="span", flex_shrink="0", **style),
+        rx.markdown(
+            text,
+            component_map={
+                "p": lambda children: rx.text(children, as_="span", **style),
+                "code": lambda children: rx.code(children, font_size="0.85em"),
+            },
+        ),
+        spacing="1",
+        align="baseline",
+        width="100%",
+    )
+
+
 def get_result_for_question(question_id: str) -> QuestionResultInfo | None:
     """Helper to find result for a question."""
     for result in AppState.quiz_results:
@@ -45,8 +62,9 @@ def mcq_option_item_single(
                 align_items="center",
                 justify_content="center",
             ),
-            rx.text(
-                option.id.upper() + ". " + option.text,
+            inline_markdown(
+                option.text,
+                option.id.upper() + ".",
                 font_size="0.85rem",
                 color=rx.cond(AppState.dark_mode, "#e5e7eb", "#374151"),
             ),
@@ -55,6 +73,7 @@ def mcq_option_item_single(
             width="100%",
             cursor=rx.cond(AppState.quiz_submitted, "default", "pointer"),
             on_click=AppState.set_mcq_response_single(question_id, option.id),
+            custom_attrs={"data-option": option.id},
         ),
         padding="0.5rem",
         border_radius="0.375rem",
@@ -81,21 +100,25 @@ def mcq_option_item_multi(
 
     return rx.box(
         rx.hstack(
+            # Visual only: the whole row is clickable (see on_click below).
             rx.checkbox(
                 checked=is_selected,
-                on_change=lambda _: AppState.set_mcq_response_multi(
-                    question_id, option.id
-                ),
                 disabled=AppState.quiz_submitted,
+                pointer_events="none",
+                tab_index=-1,
             ),
-            rx.text(
-                option.id.upper() + ". " + option.text,
+            inline_markdown(
+                option.text,
+                option.id.upper() + ".",
                 font_size="0.85rem",
                 color=rx.cond(AppState.dark_mode, "#e5e7eb", "#374151"),
             ),
             spacing="2",
             align="center",
             width="100%",
+            cursor=rx.cond(AppState.quiz_submitted, "default", "pointer"),
+            on_click=AppState.set_mcq_response_multi(question_id, option.id),
+            custom_attrs={"data-option": option.id},
         ),
         padding="0.5rem",
         border_radius="0.375rem",
@@ -160,8 +183,9 @@ def mcq_question(question: QuestionInfo, index: rx.Var[int]) -> rx.Component:
     """MCQ question component."""
     return rx.box(
         rx.vstack(
-            rx.text(
-                (index + 1).to_string() + ". " + question.text,
+            inline_markdown(
+                question.text,
+                (index + 1).to_string() + ".",
                 font_weight="500",
                 font_size="0.9rem",
                 color=rx.cond(AppState.dark_mode, "#f3f4f6", "#1f2937"),
@@ -203,6 +227,7 @@ def mcq_question(question: QuestionInfo, index: rx.Var[int]) -> rx.Component:
         border_radius="0.5rem",
         border=rx.cond(AppState.dark_mode, "1px solid #374151", "1px solid #e5e7eb"),
         width="100%",
+        custom_attrs={"data-question": question.id},
     )
 
 
@@ -212,8 +237,9 @@ def text_question(question: QuestionInfo, index: rx.Var[int]) -> rx.Component:
 
     return rx.box(
         rx.vstack(
-            rx.text(
-                (index + 1).to_string() + ". " + question.text,
+            inline_markdown(
+                question.text,
+                (index + 1).to_string() + ".",
                 font_weight="500",
                 font_size="0.9rem",
                 color=rx.cond(AppState.dark_mode, "#f3f4f6", "#1f2937"),
@@ -242,6 +268,7 @@ def text_question(question: QuestionInfo, index: rx.Var[int]) -> rx.Component:
         border_radius="0.5rem",
         border=rx.cond(AppState.dark_mode, "1px solid #374151", "1px solid #e5e7eb"),
         width="100%",
+        custom_attrs={"data-question": question.id},
     )
 
 
