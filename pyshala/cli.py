@@ -16,8 +16,11 @@ def main() -> int:
     parser.add_argument(
         "lessons_path",
         nargs="?",
-        default="./lessons",
-        help="Path to the lessons directory (default: ./lessons)",
+        default=None,
+        help=(
+            "Path to the lessons directory (default: ./lessons, or the "
+            "bundled sample course if ./lessons does not exist)"
+        ),
     )
 
     parser.add_argument(
@@ -104,9 +107,9 @@ def main() -> int:
             app_name=args.app_name,
             app_description=args.app_description,
         )
-        app.run(env=args.env)
-        return 0
-    except ValueError as e:
+        code = app.run(env=args.env)
+        return code if isinstance(code, int) else 0
+    except (ValueError, RuntimeError) as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

@@ -22,7 +22,7 @@ pip install pyshala
 ### Command Line
 
 ```bash
-# Run with default lessons directory (./lessons)
+# Serve ./lessons, or the bundled sample course if there is no ./lessons folder
 pyshala
 
 # Run with custom lessons path
@@ -39,11 +39,11 @@ pyshala --help
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `lessons_path` | `./lessons` | Path to lessons directory |
+| `lessons_path` | `./lessons` | Path to lessons directory (falls back to the bundled sample course if `./lessons` does not exist) |
 | `--host` | `0.0.0.0` | Host address to bind |
 | `--port`, `-p` | `3000` | Frontend port |
 | `--backend-port` | `8000` | Backend API port |
-| `--max-execution-time` | `10.0` | Max code execution time (seconds) |
+| `--max-execution-time` | `10.0` | Max code execution time (seconds); the student process and anything it spawns are killed when it runs out |
 | `--python-path` | Current interpreter | Python interpreter for execution |
 | `--loglevel` | `info` | Logging level (debug/info/warning/error) |
 | `--app-name` | `Learn Python` | Application name displayed in the UI |

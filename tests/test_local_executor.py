@@ -157,3 +157,103 @@ with open('test.txt', 'rb') as f:
         result = await executor.execute(code, data_files=data_files)
         assert result.is_success
         assert result.stdout.strip() == "hello world"
+
+
+class TestExecutionLimits:
+    """Regression tests: the time and output limits must actually hold."""
+
+    async def test_timeout_reports_limit(self):
+        executor = LocalExecutor(timeout=1.0)
+        result = await executor.execute("while True: pass")
+        assert result.timed_out
+        assert not result.is_success
+        assert "1 seconds" in result.error_message
+
+    async def test_timeout_kills_spawned_subprocesses(self, tmp_path):
+        """A process started by student code must not outlive the timeout."""
+        import asyncio
+        import time
+
+        marker = tmp_path / "survived.txt"
+        child = (
+            "import pathlib, time; time.sleep(3); "
+            f"pathlib.Path({str(marker)!r}).write_text('alive')"
+        )
+        code = (
+            "import subprocess, sys, time\n"
+            f"subprocess.Popen([sys.executable, '-c', {child!r}])\n"
+            "time.sleep(60)\n"
+        )
+        executor = LocalExecutor(timeout=1.5)
+        start = time.monotonic()
+        result = await executor.execute(code)
+        elapsed = time.monotonic() - start
+
+        assert result.timed_out
+        assert elapsed < 8, f"timeout did not hold: {elapsed:.1f}s"
+        await asyncio.sleep(4)
+        assert not marker.exists(), "spawned subprocess outlived the timeout"
+
+    async def test_background_child_does_not_block_result(self):
+        """A detached child holding stdout open must not hang the grader."""
+        import time
+
+        code = (
+            "import subprocess, sys\n"
+            "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])\n"
+            "print('done')\n"
+        )
+        executor = LocalExecutor(timeout=10.0)
+        start = time.monotonic()
+        result = await executor.execute(code)
+        assert time.monotonic() - start < 8
+        assert result.stdout.strip() == "done"
+        assert result.is_success
+
+    async def test_runaway_output_is_capped(self):
+        import time
+
+        executor = LocalExecutor(timeout=20.0, max_output_bytes=100_000)
+        start = time.monotonic()
+        result = await executor.execute("while True: print('x' * 1000)")
+        elapsed = time.monotonic() - start
+
+        assert result.output_limit_exceeded
+        assert not result.timed_out
+        assert not result.is_success
+        assert len(result.stdout) <= 100_000
+        assert "Output limit exceeded" in result.error_message
+        assert elapsed < 10, "output cap should stop the process well before the timeout"
+
+    async def test_output_under_limit_is_complete(self):
+        executor = LocalExecutor(timeout=10.0, max_output_bytes=100_000)
+        result = await executor.execute("for i in range(1000): print(i)")
+        assert result.is_success
+        assert result.stdout.split() == [str(i) for i in range(1000)]
+
+    async def test_unicode_output(self):
+        executor = LocalExecutor(timeout=10.0)
+        result = await executor.execute("print('नमस्ते ✓')")
+        assert result.is_success
+        assert result.stdout.strip() == "नमस्ते ✓"
+
+    async def test_failing_test_case_shows_limit_message(self):
+        executor = LocalExecutor(timeout=1.0)
+        results = await executor.run_tests(
+            "while True: pass",
+            [{"stdin": "", "expected_output": "x", "description": "loop"}],
+        )
+        assert not results.all_passed
+        assert "timed out" in results.test_results[0].error_message
+
+    async def test_multiline_output_grades_on_every_platform(self):
+        """Regression: on Windows, print() emits CRLF; grading must not care."""
+        executor = LocalExecutor(timeout=10.0)
+        results = await executor.run_tests(
+            "for i in range(3): print(i)",
+            [
+                {"expected_output": "0\n1\n2\n", "description": "LF"},
+                {"expected_output": "0\r\n1\r\n2\r\n", "description": "CRLF"},
+            ],
+        )
+        assert results.all_passed, [r.actual_output for r in results.test_results]

@@ -1,0 +1,95 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, "sweep-*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    name: pytest (${{ matrix.os }}, py${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        include:
+          # Process cleanup and line endings differ on Windows.
+          - os: windows-latest
+            python-version: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run tests
+        run: uv run --extra dev pytest -q
+
+  wheel-smoke:
+    name: wheel install + app boot
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      REFLEX_TELEMETRY_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build wheel
+        run: uv build --wheel -o "$RUNNER_TEMP/dist"
+
+      - name: Install into a clean venv
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q "$RUNNER_TEMP"/dist/*.whl
+
+      - name: CLI smoke test
+        run: |
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/venv/bin/pyshala" --help
+          expected="$(python -c 'import tomllib;print(tomllib.load(open("'"$GITHUB_WORKSPACE"'/pyproject.toml","rb"))["project"]["version"])')"
+          actual="$("$RUNNER_TEMP/venv/bin/pyshala" --version)"
+          echo "$actual"
+          test "$actual" = "pyshala $expected"
+
+      - name: Boot from an empty directory (README quickstart)
+        run: |
+          mkdir -p "$RUNNER_TEMP/empty" && cd "$RUNNER_TEMP/empty"
+          export PYSHALA_HOME="$RUNNER_TEMP/pyshala-home"
+          "$RUNNER_TEMP/venv/bin/pyshala" > "$RUNNER_TEMP/pyshala.log" 2>&1 &
+          pid=$!
+          for i in $(seq 1 120); do
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo "pyshala exited before serving"
+              exit 1
+            fi
+            if curl -sf http://localhost:8000/ping > /dev/null \
+               && curl -sf http://localhost:3000 > /dev/null; then
+              echo "PyShala is up after $((i * 5))s"
+              grep -q "bundled sample course" "$RUNNER_TEMP/pyshala.log"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "PyShala did not come up in time"
+          exit 1
+
+      - name: Show app log
+        if: always()
+        run: cat "$RUNNER_TEMP/pyshala.log" || true
