@@ -1,187 +1,87 @@
 # PyShala
 
-> A self-hosted interactive Python training platform with live code execution, automated testing, and quiz lessons.
+> Self-hosted interactive Python course platform. Lessons are YAML files; students write code in the browser and get instant feedback from tests.
 
-PyShala is a web application for creating and delivering Python programming courses. It provides an interactive learning environment where students can write code, run it against test cases, and take quizzes.
-
-## Installation
+## Install and run
 
 ```bash
 pip install pyshala
+pyshala new my-course        # starter course
+pyshala my-course            # serve it at http://localhost:3000
+pyshala validate my-course --check-solutions --strict
 ```
 
-## Quick Start
+Students on other machines: `pyshala my-course --api-url http://<this-machine>:8000`.
+Docker (one port): `docker run -p 8080:8080 -v "$PWD/my-course:/lessons:ro" -e PUBLIC_URL=http://localhost:8080 pyshala`.
 
-```bash
-# Run with built-in sample lessons
-pyshala
+## Course layout
 
-# Run with custom lessons
-pyshala --lessons /path/to/lessons
+```
+my-course/
+  config.yaml                 # title, description, show_solutions
+  01_basics/
+    module.yaml               # name, description, lessons: [order]
+    01_hello.yaml             # a lesson
 ```
 
-## Core Features
-
-- Live Python code execution in the browser
-- Monaco code editor with syntax highlighting
-- Automated test case validation
-- Quiz lessons with MCQ and text questions
-- YAML-based lesson configuration
-- Dark/light theme support
-- Session-based progress tracking
-
-## Lesson Types
-
-### Code Lessons
-
-Interactive coding exercises with test cases:
+## Code lesson
 
 ```yaml
-title: "Hello World"
+title: "Add two numbers"
 instructions: |
-  Write a program that prints "Hello, World!"
+  Write `add(a, b)` that returns the sum.
 starter_code: |
-  # Your code here
+  def add(a, b):
+      pass
+solution: |
+  def add(a, b):
+      return a + b
+hints:
+  - "Use the + operator."
 test_cases:
-  - description: "Prints greeting"
-    expected_output: "Hello, World!"
+  - description: "Adds small numbers"
+    check: "assert add(2, 3) == 5"
+  - description: "Prints output"
+    stdin: "3\n4\n"
+    expected_output: "7"
+    match: exact              # exact | contains | regex
+    ignore_case: false
+    ignore_whitespace: false
+  - description: "Hidden edge case"
+    check: "assert add(-1, 1) == 0"
+    hidden: true
+data_files:
+  - name: data.csv
+    path: data.csv
+timeout: 5
 ```
 
-### Quiz Lessons
+A `check` test runs Python after the student's code and passes if it doesn't raise. `expected_output` compares printed output.
 
-Knowledge assessments with MCQ and text questions:
+## Quiz lesson
 
 ```yaml
-title: "Python Quiz"
-type: "quiz"
+title: "Quick check"
+type: quiz
 questions:
-  - id: "q1"
-    type: "mcq"
-    text: "What function prints output?"
+  - id: q1
+    text: "What does `len([1, 2])` return?"
     options:
-      - id: "a"
-        text: "print()"
-      - id: "b"
-        text: "echo()"
-    correct: ["a"]
-  - id: "q2"
-    type: "text"
-    text: "What is 2 + 2?"
-    correct: ["4"]
+      - {id: a, text: "1"}
+      - {id: b, text: "2"}
+    correct: b
+  - id: q2
+    type: text
+    text: "Keyword to define a function?"
+    correct: ["def"]
 ```
 
-## Directory Structure
+## config.yaml
 
-```
-lessons/
-├── config.yaml           # App configuration
-├── module_name/          # Module folder
-│   ├── module.yaml       # Module metadata
-│   ├── 01_lesson.yaml    # Code lesson
-│   └── 02_quiz.yaml      # Quiz lesson
-```
+`title`, `subtitle`, `description`, `icon`, `show_solutions` (`after_attempt` | `always` | `never`).
 
-## App Configuration
+## Docs
 
-```yaml
-# config.yaml
-title: "My Python Course"
-subtitle: "Learn Python Today"
-description: "Interactive Python lessons"
-about_url: "https://example.com"
-about_text: "About"
-icon: "book-open"
-```
-
-## Module Configuration
-
-```yaml
-# module.yaml
-name: "Python Basics"
-description: "Learn Python fundamentals"
-order: 1
-lessons:
-  - 01_hello.yaml
-  - 02_variables.yaml
-  - 03_quiz.yaml
-```
-
-## Test Case Format
-
-```yaml
-test_cases:
-  - description: "Test description"
-    stdin: "input"           # Optional input
-    expected_output: "output"
-    hidden: false            # Optional, hide from student
-```
-
-## Question Format
-
-### MCQ (Multiple Choice)
-
-```yaml
-- id: "q1"
-  type: "mcq"
-  text: "Question text"
-  multi_select: false  # true for checkboxes
-  options:
-    - id: "a"
-      text: "Option A"
-    - id: "b"
-      text: "Option B"
-  correct: ["a"]
-```
-
-### Text Question
-
-```yaml
-- id: "q2"
-  type: "text"
-  text: "Question text"
-  correct: ["answer1", "answer2"]  # Case-insensitive matching
-```
-
-## CLI Options
-
-| Option | Default | Description |
-|--------|---------|-------------|
-| --lessons | Built-in | Lessons directory path |
-| --port | 3000 | Frontend port |
-| --backend-port | 8000 | Backend port |
-| --host | 0.0.0.0 | Host address |
-
-## Python API
-
-```python
-from pyshala import run_app
-
-run_app(
-    lessons_path="/path/to/lessons",
-    port=3000,
-    backend_port=8000,
-)
-```
-
-## Environment Variables
-
-| Variable | Description |
-|----------|-------------|
-| LESSONS_PATH | Path to lessons directory |
-| PYSHALA_CONFIG | Path to config.yaml |
-
-## Docker
-
-```bash
-docker run -p 3000:3000 -v /lessons:/lessons pyshala
-```
-
-## Links
-
-- Documentation: https://dkedar7.github.io/pyshala
-- GitHub: https://github.com/dkedar7/pyshala
-- PyPI: https://pypi.org/project/pyshala
-
-## License
-
-MIT License
+- https://dkedar7.github.io/pyshala/lessons/reference/ : every YAML field
+- https://dkedar7.github.io/pyshala/api/cli/ : CLI options
+- https://dkedar7.github.io/pyshala/gallery/ : example courses

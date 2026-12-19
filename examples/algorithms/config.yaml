@@ -1,0 +1,4 @@
+title: "Algorithms"
+subtitle: "Loops, recursion and performance"
+description: "Solve classic problems with loops and recursion, then make them fast. Some tests run against a time limit, so the efficient solution is the one that passes."
+icon: "binary"

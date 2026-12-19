@@ -1,0 +1,119 @@
+title: "Grouping Rows"
+description: "Total revenue per category with a dictionary"
+
+instructions: |
+  # Grouping Rows
+
+  To summarize data **by group**, keep a dictionary that maps each group to
+  its running total. `dict.get(key, 0)` returns 0 the first time a key is
+  seen:
+
+  ```python
+  counts = {}
+  for fruit in ["apple", "pear", "apple"]:
+      counts[fruit] = counts.get(fruit, 0) + 1
+  # counts == {"apple": 2, "pear": 1}
+  ```
+
+  `max(d, key=d.get)` finds the key with the largest value.
+
+  ## Your task
+
+  1. Finish `revenue_by_category(path)`. It reads the CSV file at `path`
+     and **returns** a dictionary mapping each `category` to its total
+     revenue (`quantity * unit_price`). Don't round inside the function.
+  2. Use it on `orders.csv` and print one line per category, in
+     alphabetical order, followed by the category with the most revenue:
+
+  ```text
+  Accessories: $185.35
+  Books: $251.96
+  Stationery: $135.25
+  Top category: Books
+  ```
+
+  The tests check both the printed report and the function itself,
+  including on a different CSV file.
+
+starter_code: |
+  import csv
+
+
+  def revenue_by_category(path):
+      totals = {}
+      with open(path, newline="") as f:
+          for row in csv.DictReader(f):
+              # Add this row's revenue to totals[row["category"]]
+              pass
+      return totals
+
+
+  totals = revenue_by_category("orders.csv")
+
+  # Print one line per category (alphabetical), then the top category
+
+solution: |
+  import csv
+
+
+  def revenue_by_category(path):
+      totals = {}
+      with open(path, newline="") as f:
+          for row in csv.DictReader(f):
+              revenue = int(row["quantity"]) * float(row["unit_price"])
+              category = row["category"]
+              totals[category] = totals.get(category, 0) + revenue
+      return totals
+
+
+  totals = revenue_by_category("orders.csv")
+
+  for category in sorted(totals):
+      print(f"{category}: ${totals[category]:.2f}")
+  print(f"Top category: {max(totals, key=totals.get)}")
+
+hints:
+  - "Compute the row's revenue first: int(row[\"quantity\"]) * float(row[\"unit_price\"])."
+  - "totals[category] = totals.get(category, 0) + revenue adds to the right group."
+  - "sorted(totals) gives the categories in alphabetical order; max(totals, key=totals.get) gives the top one."
+
+data_files:
+  - name: orders.csv
+    path: orders.csv
+
+test_cases:
+  - description: "Prints the category report"
+    expected_output: |
+      Accessories: $185.35
+      Books: $251.96
+      Stationery: $135.25
+      Top category: Books
+
+  - description: "revenue_by_category returns a dictionary of totals"
+    check: |
+      result = revenue_by_category("orders.csv")
+      assert isinstance(result, dict), f"Expected a dict, got {type(result).__name__}"
+      assert sorted(result) == ["Accessories", "Books", "Stationery"], (
+          f"Expected keys Accessories, Books, Stationery; got {sorted(result)}"
+      )
+      assert abs(result["Books"] - 251.96) < 0.01, (
+          f"Books revenue is {result['Books']!r}, expected about 251.96"
+      )
+
+  - description: "Hidden: works on a different CSV file"
+    hidden: true
+    check: |
+      with open("mini.csv", "w", newline="") as f:
+          f.write(
+              "order_id,date,customer,product,category,quantity,unit_price\n"
+              "1,2024-01-01,A,Tea,Drinks,3,2.50\n"
+              "2,2024-01-02,B,Cake,Food,1,4.00\n"
+              "3,2024-01-03,C,Coffee,Drinks,2,3.00\n"
+          )
+      result = revenue_by_category("mini.csv")
+      assert sorted(result) == ["Drinks", "Food"], (
+          f"For a file with Drinks and Food rows, got keys {sorted(result)}. "
+          "Does your function read the path it is given?"
+      )
+      assert abs(result["Drinks"] - 13.5) < 1e-9, f"Drinks should total 13.5, got {result['Drinks']!r}"
+      assert abs(result["Food"] - 4.0) < 1e-9, f"Food should total 4.0, got {result['Food']!r}"

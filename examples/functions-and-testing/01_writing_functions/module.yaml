@@ -1,0 +1,6 @@
+name: "Writing Functions"
+description: "Return values and default arguments."
+order: 1
+lessons:
+  - 01_return_values.yaml
+  - 02_default_arguments.yaml

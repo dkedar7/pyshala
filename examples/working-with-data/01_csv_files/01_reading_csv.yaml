@@ -1,0 +1,94 @@
+title: "Reading a CSV File"
+description: "Loop over rows with csv.DictReader and total them up"
+
+instructions: |
+  # Reading a CSV File
+
+  A CSV file is a plain-text table: one row per line, values separated by
+  commas, column names on the first line. Python's built-in `csv` module
+  reads it for you:
+
+  ```python
+  import csv
+
+  with open("people.csv", newline="") as f:
+      for row in csv.DictReader(f):
+          print(row["name"], row["age"])
+  ```
+
+  `csv.DictReader` gives you each row as a dictionary keyed by column name.
+  Every value is **text**, so convert numbers with `int()` or `float()`
+  before doing math.
+
+  ## The data
+
+  This lesson comes with `orders.csv`, a month of orders from a small shop:
+
+  ```text
+  order_id,date,customer,product,category,quantity,unit_price
+  1001,2024-03-01,Priya Shah,Python Basics,Books,2,29.99
+  1002,2024-03-01,Marcus Lee,Gel Pen Set,Stationery,3,6.50
+  ...
+  ```
+
+  ## Your task
+
+  Read `orders.csv` and print three lines: the number of orders, the total
+  units sold (sum of `quantity`), and the total revenue (sum of
+  `quantity * unit_price`) with two decimal places:
+
+  ```text
+  Orders: 16
+  Units sold: 30
+  Revenue: $572.56
+  ```
+
+  Tip: `f"{value:.2f}"` formats a number with two decimals.
+
+starter_code: |
+  import csv
+
+  orders = 0
+  units = 0
+  revenue = 0.0
+
+  with open("orders.csv", newline="") as f:
+      for row in csv.DictReader(f):
+          # Update orders, units and revenue for this row
+          pass
+
+  # Print the three summary lines
+
+solution: |
+  import csv
+
+  orders = 0
+  units = 0
+  revenue = 0.0
+
+  with open("orders.csv", newline="") as f:
+      for row in csv.DictReader(f):
+          quantity = int(row["quantity"])
+          orders += 1
+          units += quantity
+          revenue += quantity * float(row["unit_price"])
+
+  print(f"Orders: {orders}")
+  print(f"Units sold: {units}")
+  print(f"Revenue: ${revenue:.2f}")
+
+hints:
+  - "Each loop iteration is one order, so add 1 to orders every time."
+  - "row[\"quantity\"] is text like \"2\": use int(row[\"quantity\"]) and float(row[\"unit_price\"])."
+  - "Print the revenue with an f-string: print(f\"Revenue: ${revenue:.2f}\")"
+
+data_files:
+  - name: orders.csv
+    path: orders.csv
+
+test_cases:
+  - description: "Prints the order count, units sold and revenue"
+    expected_output: |
+      Orders: 16
+      Units sold: 30
+      Revenue: $572.56

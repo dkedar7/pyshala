@@ -1,0 +1,6 @@
+name: "JSON Files"
+description: "Load structured data, filter it, and write results back out."
+order: 2
+lessons:
+  - 01_reading_json.yaml
+  - 02_writing_json.yaml

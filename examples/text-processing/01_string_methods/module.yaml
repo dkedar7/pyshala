@@ -1,0 +1,6 @@
+name: "String Methods"
+description: "Clean up and count words with built-in string methods."
+order: 1
+lessons:
+  - 01_url_slugs.yaml
+  - 02_word_frequency.yaml

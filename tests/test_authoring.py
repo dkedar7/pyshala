@@ -254,3 +254,15 @@ async def test_hidden_check_failure_does_not_reveal_its_code():
     assert not results.all_passed
     assert "secret_value" not in msg and "12345" not in msg
     assert msg == "A hidden test failed (TypeError)."
+
+
+def test_new_from_example(tmp_path, capsys):
+    from pyshala.cli import example_names
+
+    assert "algorithms" in example_names()
+    target = tmp_path / "algo"
+    assert main(["new", str(target), "--example", "algorithms"]) == 0
+    assert (target / "config.yaml").is_file()
+    assert main(["validate", str(target), "--strict"]) == 0
+    assert main(["new", str(tmp_path / "x"), "--example", "nope"]) == 1
+    assert "Choose from" in capsys.readouterr().err

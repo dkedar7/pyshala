@@ -1,0 +1,106 @@
+title: "Data Structures Quiz"
+description: "Lists, tuples, sets and dictionaries"
+type: quiz
+
+instructions: |
+  # Data Structures Quiz
+
+  Seven questions on Python's built-in collections. Read the snippets
+  below first: questions 1 and 2 refer to them.
+
+  **Snippet A**
+
+  ```python
+  nums = [3, 1, 2]
+  result = nums.sort()
+  ```
+
+  **Snippet B**
+
+  ```python
+  stock = {"apples": 3}
+  stock["pears"] = stock.get("pears", 0) + 2
+  ```
+
+questions:
+  - id: q1
+    type: mcq
+    text: "After **Snippet A** runs, what is `result`?"
+    options:
+      - id: a
+        text: "`[1, 2, 3]`"
+      - id: b
+        text: "`None`, because `sort()` sorts the list *in place* and returns nothing"
+      - id: c
+        text: "`[3, 1, 2]`"
+    correct: b
+
+  - id: q2
+    type: mcq
+    text: "After **Snippet B** runs, what is `stock`?"
+    options:
+      - id: a
+        text: "`{\"apples\": 3}`"
+      - id: b
+        text: "`{\"apples\": 3, \"pears\": 2}`"
+      - id: c
+        text: "`{\"apples\": 3, \"pears\": 0}`"
+      - id: d
+        text: "It raises a `KeyError`"
+    correct: b
+
+  - id: q3
+    type: mcq
+    text: "You need to look up a phone number by a person's name. Which structure fits best?"
+    options:
+      - id: a
+        text: "A `list` of numbers"
+      - id: b
+        text: "A `tuple` of names"
+      - id: c
+        text: "A `dict` mapping names to numbers"
+      - id: d
+        text: "A `set` of numbers"
+    correct: c
+
+  - id: q4
+    type: mcq
+    text: "Which of these types are **immutable** (can't be changed after creation)? (select all that apply)"
+    multi_select: true
+    options:
+      - id: a
+        text: "`tuple`"
+      - id: b
+        text: "`list`"
+      - id: c
+        text: "`str`"
+      - id: d
+        text: "`dict`"
+      - id: e
+        text: "`frozenset`"
+    correct: [a, c, e]
+
+  - id: q5
+    type: mcq
+    text: "Which expressions create an **empty dictionary**? (select all that apply)"
+    multi_select: true
+    options:
+      - id: a
+        text: "`{}`"
+      - id: b
+        text: "`dict()`"
+      - id: c
+        text: "`set()`"
+      - id: d
+        text: "`[]`"
+    correct: [a, b]
+
+  - id: q6
+    type: text
+    text: "What does `len({1, 2, 2, 3, 3, 3})` return?"
+    correct: ["3", three]
+
+  - id: q7
+    type: text
+    text: "Which list method adds a single item to the **end** of a list? Type the method name only."
+    correct: [append, ".append", "append()", ".append()"]

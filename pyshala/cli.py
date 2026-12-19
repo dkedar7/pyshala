@@ -100,21 +100,52 @@ def cmd_validate(argv: list[str]) -> int:
     return 1 if failed else 0
 
 
+def examples_dir() -> Path:
+    """Example courses: inside the installed package, or the repo's examples/."""
+    packaged = Path(__file__).parent / "examples"
+    return packaged if packaged.is_dir() else Path(__file__).parent.parent / "examples"
+
+
+def example_names() -> list[str]:
+    root = examples_dir()
+    return sorted(p.name for p in root.iterdir() if (p / "config.yaml").is_file()) if root.is_dir() else []
+
+
 def cmd_new(argv: list[str]) -> int:
+    names = example_names()
     parser = argparse.ArgumentParser(
         prog="pyshala new",
-        description="Create a starter course you can edit.",
+        description="Create a course you can edit: a small starter, or a copy of an example.",
+        epilog="Examples: " + ", ".join(names) if names else None,
     )
     parser.add_argument("path", help="Folder to create (must not exist or be empty)")
+    parser.add_argument(
+        "--example",
+        metavar="NAME",
+        help="Copy this example course instead of the starter (see the list below)",
+    )
     args = parser.parse_args(argv)
+
+    if args.example:
+        if args.example not in names:
+            print(
+                f"Error: no example named {args.example!r}. "
+                f"Choose from: {', '.join(names)}",
+                file=sys.stderr,
+            )
+            return 1
+        template = examples_dir() / args.example
+        kind = f"the {args.example!r} example"
+    else:
+        template = Path(__file__).parent / "templates" / "starter"
+        kind = "a starter course"
 
     target = Path(args.path)
     if target.exists() and any(target.iterdir()):
         print(f"Error: {target} already exists and is not empty.", file=sys.stderr)
         return 1
-    template = Path(__file__).parent / "templates" / "starter"
     shutil.copytree(template, target, dirs_exist_ok=True)
-    print(f"Created a starter course in {target}")
+    print(f"Created {kind} in {target}")
     print()
     print("Next steps:")
     print(f"  pyshala {args.path}                      # open it in the browser")
@@ -155,6 +186,17 @@ def main(argv: Optional[list[str]] = None) -> int:
         "--host",
         default="0.0.0.0",
         help="Host address to bind (default: 0.0.0.0)",
+    )
+
+    parser.add_argument(
+        "--api-url",
+        default=None,
+        metavar="URL",
+        help=(
+            "Address browsers use to reach the backend, needed when students "
+            "connect from other machines, e.g. http://192.168.1.20:8000 "
+            "(default: http://localhost:BACKEND_PORT)"
+        ),
     )
 
     parser.add_argument(
@@ -234,6 +276,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             loglevel=args.loglevel,
             app_name=args.app_name,
             app_description=args.app_description,
+            api_url=args.api_url,
         )
         from .services.validation import validate_course
 

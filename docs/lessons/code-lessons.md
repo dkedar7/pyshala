@@ -1,229 +1,157 @@
-# Code Lessons
+# Code lessons
 
-Code lessons provide an interactive editor where learners write and execute Python code.
-
-## Basic Structure
+Students write Python in the editor. **Run** executes it with input they
+type; **Submit** runs it against your tests. The lesson is complete when
+every test passes.
 
 ```yaml
-title: "Hello, World!"
-description: "Your first Python program"
-order: 0
+title: "Greeting"
+description: "Read a name and greet the user"
 
 instructions: |
-  # Hello, World!
-
-  Write a program that prints "Hello, World!"
-
-  ```python
-  print("Hello, World!")
-  ```
+  # Greeting
+  Read a name with `input()` and print `Welcome, <name>!`
 
 starter_code: |
-  # Write your code below
+  name = input()
 
+solution: |
+  name = input()
+  print(f"Welcome, {name}!")
+
+hints:
+  - "An f-string puts a variable inside text: f\"Hi {name}\""
 
 test_cases:
-  - description: "Prints greeting"
-    expected_output: "Hello, World!"
+  - description: "Greets Alice"
+    stdin: "Alice"
+    expected_output: "Welcome, Alice!"
+  - description: "Greets a two-word name"
+    stdin: "Mary Jane"
+    expected_output: "Welcome, Mary Jane!"
 ```
 
-## Lesson Fields
+Every test runs the student's program from scratch in a fresh process.
 
-| Field | Required | Description |
-|-------|----------|-------------|
-| `title` | Yes | Lesson title |
-| `description` | No | Short description |
-| `order` | No | Sort order (default: 0) |
-| `instructions` | Yes | Markdown content |
-| `starter_code` | No | Initial code in editor |
-| `test_cases` | Yes | List of test cases |
-| `instructions_file` | No | External markdown file |
-| `data_files` | No | List of data files |
+## Testing printed output
 
-## Test Cases
+`expected_output` is compared with what the program prints. By default the
+comparison is **exact**, apart from line endings and trailing whitespace at
+the very end.
 
-### Basic Test Case
+`stdin` is the program's input; each line answers one `input()` call:
 
 ```yaml
-test_cases:
-  - description: "Prints hello"
-    stdin: ""
-    expected_output: "hello"
-```
-
-### Test Case with Input
-
-```yaml
-test_cases:
-  - description: "Doubles the number"
-    stdin: "5"
-    expected_output: "10"
-
-  - description: "Handles negative"
-    stdin: "-3"
-    expected_output: "-6"
-```
-
-### Multiple Lines of Input
-
-```yaml
-test_cases:
   - description: "Adds two numbers"
-    stdin: "5\n3"  # Two lines
+    stdin: "5\n3"           # or use a | block, one value per line
     expected_output: "8"
 ```
 
-### Hidden Test Cases
+!!! tip "Quote values that look like numbers"
+    `expected_output: 42` is fine (it becomes the text `42`), but
+    `expected_output: 3.10` becomes `3.1` in YAML. Quote it: `"3.10"`.
+    `pyshala validate` warns about unquoted numbers.
 
-Hidden tests validate without showing details to learners:
+### Looser matching
 
-```yaml
-test_cases:
-  - description: "Basic test"
-    stdin: "5"
-    expected_output: "25"
+When exact output is too strict, say so per test:
 
-  - description: "Edge case"
-    stdin: "0"
-    expected_output: "0"
-    hidden: true  # Not shown to learner
-```
-
-!!! tip "Anti-Cheating"
-    Include at least one hidden test case to prevent learners from hardcoding answers.
-
-### Test Case Fields
-
-| Field | Required | Default | Description |
-|-------|----------|---------|-------------|
-| `description` | Yes | - | What the test verifies |
-| `stdin` | No | "" | Input to the program |
-| `expected_output` | Yes | - | Expected stdout |
-| `hidden` | No | false | Hide test details |
-
-### Output Matching
-
-- Trailing whitespace is trimmed
-- Newlines within output are preserved
-- Comparison is exact (case-sensitive)
-
-## Data Files
-
-Include CSV, JSON, or other files:
+| Field | Effect | Use it when |
+|---|---|---|
+| `match: contains` | Passes if `expected_output` appears anywhere in the output | Only one line matters; students may print extra explanation |
+| `match: regex` | `expected_output` is a regular expression that must match the **whole** output (add `.*` for "anything") | Numbers may be formatted differently: `Total: 3\.14\d*` |
+| `ignore_case: true` | Upper/lower case doesn't matter | Wording, not capitalization, is being taught |
+| `ignore_whitespace: true` | Extra spaces, indentation and blank lines don't matter | Layout isn't the point of the exercise |
 
 ```yaml
-title: "Working with CSV"
-instructions: |
-  The file `sales.csv` is available in your working directory.
-
-  ```python
-  import csv
-  with open('sales.csv') as f:
-      reader = csv.reader(f)
-      for row in reader:
-          print(row)
-  ```
-
-data_files:
-  - name: sales.csv
-    path: sales.csv
-
-test_cases:
-  - description: "Calculates total"
-    expected_output: "1500"
+  - description: "Mentions the total"
+    expected_output: "Total: 150"
+    match: contains
+    ignore_case: true
 ```
 
-Place data files in the same directory as the lesson YAML.
+Prefer exact matching when the format *is* the lesson (beginners learning
+`print`), and loosen it once it isn't.
 
-## Complete Example
+## Testing functions with `check`
 
-```yaml title="03_input_output.yaml"
-title: "Input and Output"
-description: "Get input from users"
-order: 2
+`check` is Python that runs **after** the student's code, in the same
+process, so it can call their functions and inspect their variables. The test
+passes if the check finishes without an error. Use `assert`, and give it a
+message: students see it when the test fails.
 
-instructions: |
-  # Input and Output
-
-  Programs often need to interact with users.
-
-  ## Getting Input
-
-  Use `input()` to get text from the user:
-
-  ```python
-  name = input()
-  print("Hello, " + name)
-  ```
-
-  ## Converting Input
-
-  `input()` always returns a string. Convert to numbers:
-
-  ```python
-  age = int(input())
-  next_year = age + 1
-  print(next_year)
-  ```
-
-  ## Your Task
-
-  Read a number from input, double it, and print the result.
-
+```yaml
 starter_code: |
-  # Read a number, double it, and print
-
+  def is_even(n):
+      pass
 
 test_cases:
-  - description: "Doubles 5 to get 10"
-    stdin: "5"
-    expected_output: "10"
+  - description: "is_even(4) is True"
+    check: |
+      assert is_even(4) is True, f"is_even(4) returned {is_even(4)!r}, expected True"
 
-  - description: "Doubles 0 to get 0"
-    stdin: "0"
-    expected_output: "0"
+  - description: "Odd and negative numbers"
+    check: |
+      for n, want in [(3, False), (-2, True), (0, True)]:
+          got = is_even(n)
+          assert got == want, f"is_even({n}) returned {got!r}, expected {want}"
+```
 
-  - description: "Handles larger numbers"
-    stdin: "100"
-    expected_output: "200"
+A student who returns `None` sees: *Check failed: is_even(4) returned None,
+expected True.* If the student's own code raises an error, they see that
+error instead.
+
+A test with both `check` and `expected_output` passes only if the check
+succeeds **and** the printed output matches. That's useful for "call your
+function and print the result" exercises.
+
+## Hidden tests
+
+```yaml
+  - description: "Edge cases"
     hidden: true
+    check: |
+      assert is_even(10**12) is True
 ```
 
-## Tips
+Students see that a hidden test passed or failed, but not its input,
+expected output or code. Hidden tests are never sent to the browser.
 
-### Starter Code
+## Data files
 
-- Provide helpful comments
-- Include structure for complex tasks
-- Don't give away the solution
+Give student code files to read:
 
 ```yaml
-# Good - gives structure without solution
-starter_code: |
-  # Get user input
-
-  # Calculate result
-
-  # Print output
-
-
-# Bad - too much help
-starter_code: |
-  num = int(input())
-  result = num * 2  # just uncomment
-  # print(result)
+data_files:
+  - name: sales.csv         # the name student code opens
+    path: data/q1.csv       # where the file is, relative to this lesson
 ```
 
-### Instructions
+```python
+import csv
+with open("sales.csv") as f:
+    rows = list(csv.DictReader(f))
+```
 
-- Start with concept explanation
-- Show working examples
-- End with clear task description
-- Be explicit about expected output format
+Files are copied fresh into the working directory for every run, so student
+code can't change them for the next run.
 
-### Test Cases
+## Time limits
 
-- Start with simple cases
-- Include edge cases (0, negative, empty)
-- Add hidden tests for anti-cheating
-- Use descriptive test names
+Each run gets 10 seconds by default (set with `--max-execution-time`). A
+lesson can set its own limit, for example to require an efficient solution:
+
+```yaml
+timeout: 2   # seconds
+```
+
+When a run takes too long, the program and anything it started are stopped,
+and the student sees *Execution timed out after 2 seconds*.
+
+## Hints and solutions
+
+See [Hints and solutions](hints-solutions.md).
+
+## All fields
+
+See the [YAML reference](reference.md).

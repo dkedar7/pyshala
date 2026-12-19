@@ -47,6 +47,7 @@ class PyShala:
         loglevel: str = "info",
         app_name: Optional[str] = None,
         app_description: Optional[str] = None,
+        api_url: Optional[str] = None,
     ):
         """Initialize the PyShala application.
 
@@ -65,6 +66,9 @@ class PyShala:
                 Overrides ``title`` in config.yaml (default: "PyShala").
             app_description: Description shown on the home page. Overrides
                 ``description`` in config.yaml.
+            api_url: Address browsers use to reach the backend, e.g.
+                ``http://192.168.1.20:8000``. Needed when students connect
+                from other machines (default: ``http://localhost:<backend_port>``).
         """
         self.using_sample_lessons = False
         if lessons_path is None:
@@ -83,6 +87,7 @@ class PyShala:
         self.loglevel = loglevel
         self.app_name = app_name
         self.app_description = app_description
+        self.api_url = api_url.rstrip("/") if api_url else None
 
         # Validate lessons path
         if not Path(self.lessons_path).exists():
@@ -103,6 +108,8 @@ class PyShala:
         env["LESSONS_PATH"] = self.lessons_path
         env["MAX_EXECUTION_TIME"] = str(self.max_execution_time)
         env["PYTHON_PATH"] = self.python_path
+        if self.api_url:
+            env["PYSHALA_API_URL"] = self.api_url
         env["PYSHALA_ENV"] = getattr(self, "_env_mode", None) or "dev"
         if self.app_name:
             env["APP_NAME"] = self.app_name
@@ -182,8 +189,14 @@ class PyShala:
                 "  (No ./lessons folder here, so serving the bundled sample "
                 "course. Run `pyshala <path>` to serve your own.)"
             )
-        print(f"  Frontend: http://{self.host}:{self.port}")
-        print(f"  Backend: http://{self.host}:{self.backend_port}")
+        print(f"  Open: http://localhost:{self.port}")
+        if self.api_url:
+            print(f"  Backend (as browsers see it): {self.api_url}")
+        else:
+            print(
+                "  Other machines can't connect yet: add "
+                f"--api-url http://<this-machine's-address>:{self.backend_port}"
+            )
         # Flush so the banner precedes Reflex's output even when stdout is
         # a pipe or log file (block-buffered).
         print(flush=True)

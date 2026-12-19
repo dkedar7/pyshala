@@ -1,0 +1,137 @@
+title: "Writing JSON"
+description: "Combine a CSV and a JSON file and save a report"
+
+instructions: |
+  # Writing JSON
+
+  `json.dump` writes Python lists and dictionaries to a file. Pass
+  `indent=2` to make the file easy for people to read:
+
+  ```python
+  import json
+
+  report = [{"name": "Tea", "sold": 12}]
+  with open("report.json", "w") as f:
+      json.dump(report, f, indent=2)
+  ```
+
+  ## The data
+
+  This lesson has both files from earlier: `orders.csv` (what was sold) and
+  `products.json` (what is left on the shelf).
+
+  ## Your task
+
+  Build a **restock report**:
+
+  1. Add up the units sold per product from `orders.csv`.
+  2. Go through `products.json` in order and pick every product whose
+     `stock` is **less than** the units sold.
+  3. Write those products to `restock.json` as a list of dictionaries with
+     the keys `name`, `sold` and `stock`:
+
+     ```json
+     [
+       {"name": "Dot Grid Notebook", "sold": 11, "stock": 9},
+       ...
+     ]
+     ```
+
+  4. Print how many products you wrote:
+
+     ```text
+     Wrote 3 products to restock.json
+     ```
+
+  The tests read `restock.json` back after your program runs.
+
+starter_code: |
+  import csv
+  import json
+
+  # 1. Units sold per product
+  sold = {}
+  with open("orders.csv", newline="") as f:
+      for row in csv.DictReader(f):
+          pass  # add int(row["quantity"]) to sold[row["product"]]
+
+  # 2. Products that need restocking
+  with open("products.json") as f:
+      products = json.load(f)
+
+  restock = []
+  # for each product, compare its stock with the units sold
+
+  # 3. Write restock.json, then 4. print the summary line
+
+solution: |
+  import csv
+  import json
+
+  # 1. Units sold per product
+  sold = {}
+  with open("orders.csv", newline="") as f:
+      for row in csv.DictReader(f):
+          sold[row["product"]] = sold.get(row["product"], 0) + int(row["quantity"])
+
+  # 2. Products that need restocking
+  with open("products.json") as f:
+      products = json.load(f)
+
+  restock = []
+  for product in products:
+      units = sold.get(product["name"], 0)
+      if product["stock"] < units:
+          restock.append({"name": product["name"], "sold": units, "stock": product["stock"]})
+
+  # 3. Write restock.json, then 4. print the summary line
+  with open("restock.json", "w") as f:
+      json.dump(restock, f, indent=2)
+
+  print(f"Wrote {len(restock)} products to restock.json")
+
+hints:
+  - "sold[name] = sold.get(name, 0) + quantity totals the units per product."
+  - "Use sold.get(product[\"name\"], 0) so a product that was never ordered counts as 0 sold."
+  - "Open the output with open(\"restock.json\", \"w\") and call json.dump(restock, f, indent=2)."
+
+data_files:
+  - name: orders.csv
+    path: orders.csv
+  - name: products.json
+    path: products.json
+
+test_cases:
+  - description: "Prints the summary line"
+    expected_output: "Wrote 3 products to restock.json"
+
+  - description: "restock.json lists the right products in order"
+    check: |
+      import json, os
+      assert os.path.exists("restock.json"), "restock.json was not created"
+      with open("restock.json") as f:
+          report = json.load(f)
+      assert isinstance(report, list), f"restock.json should hold a list, found {type(report).__name__}"
+      names = [item.get("name") for item in report]
+      expected = ["Dot Grid Notebook", "Laptop Sleeve", "Desk Lamp"]
+      assert names == expected, f"Products in restock.json: {names}, expected {expected}"
+
+  - description: "Each entry has the units sold and current stock"
+    check: |
+      import json
+      with open("restock.json") as f:
+          report = json.load(f)
+      first = report[0] if report else {}
+      expected = {"name": "Dot Grid Notebook", "sold": 11, "stock": 9}
+      assert first == expected, f"First entry is {first!r}, expected {expected!r}"
+
+  - description: "Hidden: stock equal to units sold is not restocked"
+    hidden: true
+    check: |
+      import json
+      with open("restock.json") as f:
+          names = [item.get("name") for item in json.load(f)]
+      assert "Data Wrangling Handbook" not in names, (
+          "Data Wrangling Handbook sold 3 and has 3 in stock, so it does not need "
+          "restocking (stock must be LESS than units sold)"
+      )

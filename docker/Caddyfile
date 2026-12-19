@@ -1,0 +1,15 @@
+# One public port: the backend's paths go to Reflex's backend, the rest to the
+# web front end. Browsers then reach both at the same address (PUBLIC_URL).
+:{$PORT:8080} {
+	@backend path /_event* /_upload* /ping /_health
+	handle @backend {
+		reverse_proxy 127.0.0.1:8000
+	}
+	handle {
+		# The front end's dev server only answers requests addressed to it.
+		reverse_proxy 127.0.0.1:3000 {
+			header_up Host 127.0.0.1:3000
+		}
+	}
+	encode gzip
+}

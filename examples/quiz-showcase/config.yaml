@@ -1,0 +1,6 @@
+title: "Python Quiz Showcase"
+subtitle: "Test your knowledge, no coding required"
+description: "Two quizzes covering Python basics and built-in data structures, with single-answer, multiple-answer and short text questions."
+icon: "list-checks"
+# Quizzes in this course never reveal the correct answers.
+show_solutions: never

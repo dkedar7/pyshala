@@ -1,0 +1,6 @@
+name: "Python Quizzes"
+description: "Check what you know about Python basics and data structures."
+order: 1
+lessons:
+  - 01_basics_quiz.yaml
+  - 02_data_structures_quiz.yaml

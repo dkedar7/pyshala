@@ -1,0 +1,135 @@
+title: "Binary Search"
+description: "Find an item in a sorted list in a handful of steps"
+
+instructions: |
+  # Binary Search
+
+  Looking through a list item by item (a **linear search**) takes up to
+  `n` steps. If the list is **sorted**, you can do much better: look at the
+  middle item, and throw away the half that can't contain the target.
+
+  ```text
+  Find 23 in [2, 5, 8, 12, 16, 23, 38, 56, 72, 91]
+  middle is 16  ->  23 is bigger, keep the right half [23, 38, 56, 72, 91]
+  middle is 56  ->  23 is smaller, keep the left half [23, 38]
+  middle is 23  ->  found it at index 5
+  ```
+
+  Each step halves the search, so a million items take about 20 steps.
+
+  Keep two indexes, `low` and `high`, for the part of the list still in
+  play:
+
+  ```python
+  low, high = 0, len(items) - 1
+  while low <= high:
+      mid = (low + high) // 2
+      ...
+  ```
+
+  ## Your task
+
+  Write `binary_search(items, target)` that returns the **index** of
+  `target` in the sorted list `items`, or `-1` if it isn't there.
+
+  ```python
+  binary_search([2, 5, 8, 12, 16, 23], 12)   # 3
+  binary_search([2, 5, 8, 12, 16, 23], 7)    # -1
+  binary_search([], 7)                       # -1
+  ```
+
+  Don't use `in`, `.index()` or a `for` loop over the list: one of the tests
+  counts how many positions in the list your function looks at, and only a real binary
+  search is fast enough.
+
+starter_code: |
+  def binary_search(items, target):
+      low, high = 0, len(items) - 1
+      # Replace pass with your loop
+      pass
+
+
+  print(binary_search([2, 5, 8, 12, 16, 23, 38, 56, 72, 91], 23))
+
+solution: |
+  def binary_search(items, target):
+      low, high = 0, len(items) - 1
+      while low <= high:
+          mid = (low + high) // 2
+          if items[mid] == target:
+              return mid
+          if items[mid] < target:
+              low = mid + 1
+          else:
+              high = mid - 1
+      return -1
+
+
+  print(binary_search([2, 5, 8, 12, 16, 23, 38, 56, 72, 91], 23))
+
+hints:
+  - "Loop while low <= high. Each time, compute mid = (low + high) // 2 and compare items[mid] with target."
+  - "If items[mid] is too small, the target must be to the right: low = mid + 1. If it is too big: high = mid - 1."
+  - "If the loop ends without finding the target, return -1."
+
+test_cases:
+  - description: "Finds items that are present"
+    check: |
+      items = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91]
+      for i, value in enumerate(items):
+          result = binary_search(items, value)
+          assert result == i, f"binary_search(items, {value}) returned {result!r}, expected {i}"
+
+  - description: "Returns -1 for missing items"
+    check: |
+      items = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91]
+      for value in (1, 7, 50, 100):
+          result = binary_search(items, value)
+          assert result == -1, f"binary_search(items, {value}) returned {result!r}, expected -1"
+
+  - description: "Handles an empty list and a single item"
+    check: |
+      assert binary_search([], 3) == -1, f"binary_search([], 3) returned {binary_search([], 3)!r}"
+      assert binary_search([3], 3) == 0, f"binary_search([3], 3) returned {binary_search([3], 3)!r}"
+      assert binary_search([3], 4) == -1, f"binary_search([3], 4) returned {binary_search([3], 4)!r}"
+
+  - description: "Looks at no more than 20 positions in a list of 100,000"
+    check: |
+      class CountingList(list):
+          """A list that remembers which positions were read."""
+          seen = set()
+
+          def __getitem__(self, index):
+              CountingList.seen.add(repr(index))
+              return super().__getitem__(index)
+
+          def _linear(self, *args):
+              raise AssertionError(
+                  "Your function scanned the list one item at a time "
+                  "(with in, .index() or a for loop). Use binary search instead."
+              )
+
+          __iter__ = __contains__ = index = _linear
+
+      items = CountingList(range(0, 200_000, 2))
+      for target in (0, 123_456, 199_998, 77_777):
+          CountingList.seen = set()
+          result = binary_search(items, target)
+          expected = target // 2 if target % 2 == 0 else -1
+          assert result == expected, f"binary_search(items, {target}) returned {result!r}, expected {expected}"
+          looked_at = len(CountingList.seen)
+          assert looked_at <= 20, (
+              f"Searching for {target} looked at {looked_at} different positions; "
+              "binary search needs at most 17"
+          )
+
+  - description: "Hidden: works with negative numbers and strings"
+    hidden: true
+    check: |
+      items = [-40, -12, -3, 0, 9, 27]
+      assert binary_search(items, -12) == 1, f"binary_search({items}, -12) returned {binary_search(items, -12)!r}"
+      assert binary_search(items, 27) == 5, f"binary_search({items}, 27) returned {binary_search(items, 27)!r}"
+      assert binary_search(items, -41) == -1, f"binary_search({items}, -41) returned {binary_search(items, -41)!r}"
+      words = ["apple", "banana", "cherry", "grape", "melon"]
+      assert binary_search(words, "grape") == 3, f"binary_search(words, 'grape') returned {binary_search(words, 'grape')!r}"
+      assert binary_search(words, "kiwi") == -1, f"binary_search(words, 'kiwi') returned {binary_search(words, 'kiwi')!r}"

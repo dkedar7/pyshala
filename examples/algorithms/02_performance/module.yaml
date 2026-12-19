@@ -1,0 +1,6 @@
+name: "Performance"
+description: "Same answers, far less work: memoization and binary search."
+order: 2
+lessons:
+  - 01_memoization.yaml
+  - 02_binary_search.yaml

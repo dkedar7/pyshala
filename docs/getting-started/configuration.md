@@ -1,110 +1,81 @@
 # Configuration
 
-## App Configuration
+Everything is optional. A course with no `config.yaml` works with sensible
+defaults.
 
-Customize the app by creating `config.yaml` in your lessons directory:
+## config.yaml
 
-```yaml title="config.yaml"
-# App identity
-title: "My Python Course"
-subtitle: "Learn Python Today"
-description: "Interactive lessons with hands-on exercises"
+Put `config.yaml` at the top of your course folder:
 
-# Navigation
-about_url: "https://example.com"
-about_text: "About Us"
-
-# Branding (Lucide icon name)
-icon: "book-open"
+```yaml title="my-course/config.yaml"
+title: "Intro to Python"                 # navbar and browser tab
+subtitle: "Learn by doing"               # home page heading
+description: "Twelve short lessons with instant feedback."
+icon: "graduation-cap"                   # any Lucide icon: https://lucide.dev/icons
+about_url: "https://example.edu/python"  # navbar link
+about_text: "Course page"
+show_solutions: after_attempt            # after_attempt | always | never
 ```
 
-### Config Fields
+| Field | Default | What it does |
+|---|---|---|
+| `title` | `PyShala` | Name in the navbar and browser tab |
+| `subtitle` | `Learn Python, One Lesson at a Time` | Home page heading |
+| `description` | `Interactive lessons with hands-on coding exercises and instant feedback` | Text under the heading |
+| `icon` | `graduation-cap` | [Lucide](https://lucide.dev/icons) icon next to the title |
+| `about_url` | the PyShala repository | Link in the navbar |
+| `about_text` | `About` | Text of that link |
+| `show_solutions` | `after_attempt` | When students may reveal a lesson's `solution:`: after their first failed submission, `always`, or `never` |
 
-| Field | Default | Description |
-|-------|---------|-------------|
-| `title` | "PyShala" | App name in navbar |
-| `subtitle` | "Learn Python, One Lesson at a Time" | Home page heading |
-| `description` | "Interactive lessons..." | Home page subtext |
-| `about_url` | GitHub URL | About link URL |
-| `about_text` | "About" | About link text |
-| `icon` | "graduation-cap" | Navbar icon ([Lucide Icons](https://lucide.dev/icons)) |
+Edits to `config.yaml` apply on the next page refresh.
 
-### Config File Location
-
-PyShala searches for `config.yaml` in this order:
-
-1. Path in `PYSHALA_CONFIG` environment variable
-2. `config.yaml` in the lessons directory
-3. `config.yaml` in the current working directory
-4. `lessons/config.yaml` relative to current directory
-
-## Module Configuration
-
-Each module folder should have a `module.yaml`:
-
-```yaml title="module.yaml"
-name: "Python Basics"
-description: "Learn fundamental Python concepts"
-order: 1
-
-# Optional: explicit lesson ordering
-lessons:
-  - 01_hello_world.yaml
-  - 02_variables.yaml
-  - 03_data_types.yaml
-  - 04_quiz.yaml
-```
-
-### Module Fields
-
-| Field | Required | Description |
-|-------|----------|-------------|
-| `name` | Yes | Display name for the module |
-| `description` | Yes | Brief description shown on module card |
-| `order` | No | Sort order (default: 0) |
-| `lessons` | No | Ordered list of lesson filenames |
-
-!!! note "Lesson Ordering"
-    If `lessons` is omitted, lessons are sorted alphabetically by filename. Use numeric prefixes (01_, 02_) for consistent ordering.
-
-## Environment Variables
-
-| Variable | Description |
-|----------|-------------|
-| `LESSONS_PATH` | Path to lessons directory |
-| `PYSHALA_CONFIG` | Path to config.yaml |
-
-### Example
+## Command-line options
 
 ```bash
-export LESSONS_PATH=/path/to/lessons
-export PYSHALA_CONFIG=/path/to/config.yaml
-pyshala
+pyshala [LESSONS_PATH] [options]
 ```
 
-## Directory Structure
+| Option | Default | Description |
+|---|---|---|
+| `LESSONS_PATH` | `./lessons`, else the bundled sample course | Course folder to serve |
+| `--port`, `-p` | `3000` | Port for the web interface |
+| `--backend-port` | `8000` | Port for the backend API |
+| `--host` | `0.0.0.0` | Address the backend binds to |
+| `--max-execution-time` | `10.0` | Time limit per run, in seconds |
+| `--python-path` | PyShala's interpreter | Python that runs student code |
+| `--app-name` | from `config.yaml` | Overrides `title` |
+| `--app-description` | from `config.yaml` | Overrides `description` |
+| `--loglevel` | `info` | `debug`, `info`, `warning` or `error` |
+| `--env` | `dev` | `prod` hides author-only messages and runs Reflex in production mode |
+| `--version`, `-v` | | Print the version |
 
-Complete example structure:
+See the [CLI reference](../api/cli.md) for `pyshala new` and
+`pyshala validate`.
 
-```
-lessons/
-├── config.yaml                   # App configuration
-├── python_basics/                # Module 1
-│   ├── module.yaml
-│   ├── 01_hello_world.yaml
-│   ├── 02_variables.yaml
-│   └── 05_basics_quiz.yaml
-├── data_analysis/                # Module 2
-│   ├── module.yaml
-│   ├── 01_csv_basics.yaml
-│   ├── sales.csv                 # Data file
-│   └── 03_quiz.yaml
-└── advanced/                     # Module 3
-    ├── module.yaml
-    └── 01_functions.yaml
-```
+## Environment variables
 
-## Next Steps
+Limits and paths for the code runner can also be set with environment
+variables (useful in Docker):
 
-- [Code Lessons](../lessons/code-lessons.md) - Create coding exercises
-- [Quiz Lessons](../lessons/quiz-lessons.md) - Add assessments
+| Variable | Default | Description |
+|---|---|---|
+| `LESSONS_PATH` | `./lessons` | Course folder (the CLI argument sets this) |
+| `MAX_EXECUTION_TIME` | `10` | Time limit per run, seconds |
+| `MAX_MEMORY_MB` | `1024` | Memory limit per run; `0` disables it |
+| `MAX_OUTPUT_BYTES` | `1000000` | Output captured per stream; more stops the program |
+| `MAX_CONCURRENT_RUNS` | number of CPUs | Runs at the same time; others wait their turn |
+| `PYTHON_PATH` | PyShala's interpreter | Python that runs student code |
+| `PYSHALA_CONFIG` | `<course>/config.yaml` | Use a config file from somewhere else |
+| `PYSHALA_HOME` | `~/.pyshala` | Where PyShala keeps its web app build cache |
+| `PYSHALA_SHOW_ISSUES` | `1` | Set to `0` to hide the lesson-problems banner in dev mode |
+
+A single lesson can raise its own time limit with `timeout:`; see
+[Code lessons](../lessons/code-lessons.md#time-limits).
+
+## Where student progress is stored
+
+In each student's browser (`localStorage`): completed lessons, the code they
+were writing in each lesson, and their light/dark choice. Nothing is stored on
+the server and there are no accounts. Students can clear it with **Reset
+progress** on the home page. Progress doesn't follow a student to another
+browser or device.

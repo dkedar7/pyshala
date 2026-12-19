@@ -1,0 +1,6 @@
+name: "Loops and Recursion"
+description: "Two ways to repeat work: loops and functions that call themselves."
+order: 1
+lessons:
+  - 01_primes.yaml
+  - 02_flatten.yaml

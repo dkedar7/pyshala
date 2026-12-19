@@ -1,0 +1,101 @@
+title: "Word Frequency"
+description: "Count words and print the most common ones"
+
+instructions: |
+  # Word Frequency
+
+  Counting words means cleaning them first, so that `The`, `the` and
+  `the,` all count as the same word. `str.strip(chars)` removes the given
+  characters from both ends, and the `string` module has a ready-made set of
+  punctuation:
+
+  ```python
+  import string
+
+  "Mat.".lower().strip(string.punctuation)   # 'mat'
+  ```
+
+  To rank words by count (highest first) and break ties alphabetically, sort
+  the `(word, count)` pairs with a key:
+
+  ```python
+  ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
+  ```
+
+  ## Your task
+
+  Read one line of text with `input()`, count its words (lowercase, with
+  punctuation stripped from each word), and print the **top 3** words with
+  their counts, one per line:
+
+  ```text
+  Input:   The cat sat on the mat. The mat was flat, and the cat was happy!
+  Output:
+  the 4
+  cat 2
+  mat 2
+  ```
+
+  ## About the tests
+
+  You can line the counts up in a neat column if you like
+  (`f"{word:<8}{count}"`) or just put one space between them: both pass.
+  The tests use **`ignore_whitespace`**, which ignores how many spaces
+  separate the words and blank lines. The words, the numbers and their
+  order still have to be exactly right.
+
+starter_code: |
+  import string
+
+  text = input()
+  counts = {}
+
+  # Count each cleaned-up word in counts
+
+  # Print the top 3 words and their counts
+
+solution: |
+  import string
+
+  text = input()
+  counts = {}
+
+  for word in text.split():
+      word = word.lower().strip(string.punctuation)
+      if word:
+          counts[word] = counts.get(word, 0) + 1
+
+  ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
+  for word, count in ranked[:3]:
+      print(f"{word:<8}{count}")
+
+hints:
+  - "Loop over text.split(), clean each word with .lower().strip(string.punctuation), and skip empty results."
+  - "counts[word] = counts.get(word, 0) + 1 keeps the tally."
+  - "Sort with key=lambda pair: (-pair[1], pair[0]) and print the first three with ranked[:3]."
+
+test_cases:
+  - description: "Finds the top 3 words (any column spacing)"
+    stdin: "The cat sat on the mat. The mat was flat, and the cat was happy!"
+    expected_output: |
+      the 4
+      cat 2
+      mat 2
+    ignore_whitespace: true
+
+  - description: "Ignores capitals and punctuation"
+    stdin: "Go, go, GO! Stop. stop? Wait."
+    expected_output: |
+      go 3
+      stop 2
+      wait 1
+    ignore_whitespace: true
+
+  - description: "Hidden: ties are broken alphabetically"
+    hidden: true
+    stdin: "pear apple banana pear apple cherry banana"
+    expected_output: |
+      apple 2
+      banana 2
+      pear 2
+    ignore_whitespace: true

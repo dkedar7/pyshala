@@ -1,0 +1,87 @@
+title: "Leap Years"
+description: "Get the tricky cases right"
+
+instructions: |
+  # Leap Years
+
+  Most bugs hide in the **edge cases**: the inputs right on the boundary of a
+  rule. Leap years are a classic example. A year is a leap year if:
+
+  1. it is divisible by 4,
+  2. **except** years divisible by 100, which are not,
+  3. **except** years divisible by 400, which are.
+
+  So 2024 is a leap year, 2023 is not, 1900 is not, and 2000 is.
+
+  The `%` operator gives the remainder of a division, so
+  `year % 4 == 0` means "divisible by 4". Functions that answer a yes/no
+  question usually return a boolean:
+
+  ```python
+  def is_even(n):
+      return n % 2 == 0
+  ```
+
+  ## Your task
+
+  Write `is_leap_year(year)` that returns `True` or `False`.
+
+  The tests check ordinary years *and* the century years. One test is
+  hidden, so think about every rule before you submit.
+
+starter_code: |
+  def is_leap_year(year):
+      # Replace pass with your code
+      pass
+
+
+  for year in [2023, 2024, 1900, 2000]:
+      print(year, is_leap_year(year))
+
+solution: |
+  def is_leap_year(year):
+      if year % 400 == 0:
+          return True
+      if year % 100 == 0:
+          return False
+      return year % 4 == 0
+
+
+  for year in [2023, 2024, 1900, 2000]:
+      print(year, is_leap_year(year))
+
+hints:
+  - "Check the most specific rule first: is the year divisible by 400?"
+  - "Then check divisibility by 100 (not a leap year), and finally by 4."
+  - "One line also works: return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)"
+
+test_cases:
+  - description: "Returns a boolean"
+    check: |
+      result = is_leap_year(2024)
+      assert isinstance(result, bool), (
+          f"is_leap_year(2024) returned {result!r} ({type(result).__name__}); "
+          "return True or False"
+      )
+
+  - description: "Ordinary years: 2024 is a leap year, 2023 is not"
+    check: |
+      assert is_leap_year(2024) is True, "2024 is divisible by 4, so it is a leap year"
+      assert is_leap_year(2023) is False, "2023 is not divisible by 4, so it is not a leap year"
+
+  - description: "Century years: 1900 is not a leap year"
+    check: |
+      assert is_leap_year(1900) is False, (
+          "1900 is divisible by 100 but not by 400, so it is NOT a leap year"
+      )
+
+  - description: "Hidden: years divisible by 400"
+    hidden: true
+    check: |
+      for year in (2000, 1600, 2400):
+          assert is_leap_year(year) is True, (
+              f"{year} is divisible by 400, so it IS a leap year (is_leap_year returned "
+              f"{is_leap_year(year)!r})"
+          )
+      for year in (2100, 1800, 2019):
+          assert is_leap_year(year) is False, f"{year} is not a leap year"

@@ -1,79 +1,60 @@
-# CLI Reference
+# Command-line reference
 
-PyShala provides a command-line interface for running the training platform.
+## pyshala
 
-## Basic Usage
-
-```bash
-pyshala [OPTIONS]
-```
-
-## Options
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `--lessons` | PATH | Built-in | Path to lessons directory |
-| `--port` | INT | 3000 | Frontend port |
-| `--backend-port` | INT | 8000 | Backend API port |
-| `--host` | TEXT | 0.0.0.0 | Host address to bind |
-| `--version` | FLAG | - | Show version and exit |
-| `--help` | FLAG | - | Show help and exit |
-
-## Examples
-
-### Run with Default Settings
+Serve a course.
 
 ```bash
-pyshala
+pyshala [LESSONS_PATH] [options]
 ```
 
-Opens at [http://localhost:3000](http://localhost:3000) with built-in sample lessons.
+`LESSONS_PATH` defaults to `./lessons`; if that doesn't exist, the bundled
+sample course is served.
 
-### Custom Lessons Directory
+| Option | Default | Description |
+|---|---|---|
+| `--port`, `-p` | `3000` | Web interface port |
+| `--backend-port` | `8000` | Backend API port |
+| `--host` | `0.0.0.0` | Address the backend binds to |
+| `--api-url` | `http://localhost:BACKEND_PORT` | Address browsers use to reach the backend. Set it when students connect from other machines, e.g. `http://192.168.1.20:8000` |
+| `--max-execution-time` | `10.0` | Seconds per run (a lesson's `timeout:` overrides it) |
+| `--python-path` | PyShala's interpreter | Python used to run student code |
+| `--app-name` | `config.yaml` title | Course name in the navbar and browser tab |
+| `--app-description` | `config.yaml` description | Text on the home page |
+| `--loglevel` | `info` | `debug`, `info`, `warning`, `error` |
+| `--env` | `dev` | `dev` or `prod` |
+| `--version`, `-v` | | Print the version and exit |
+
+Problems in lesson files are printed before the server starts.
 
 ```bash
-pyshala --lessons /path/to/my/lessons
+pyshala my-course --port 8080 --max-execution-time 5
 ```
 
-### Custom Ports
+## pyshala new
+
+Create a starter course.
 
 ```bash
-pyshala --port 8080 --backend-port 8001
+pyshala new PATH
 ```
 
-### Bind to Localhost Only
+`PATH` must not exist or must be empty. The course has a printed-output
+lesson, a function lesson with `check` tests, hints and solutions, and a
+quiz.
+
+## pyshala validate
+
+Check a course for mistakes.
 
 ```bash
-pyshala --host 127.0.0.1
+pyshala validate [LESSONS_PATH] [--check-solutions] [--strict]
 ```
 
-### Production Deployment
+| Option | Description |
+|---|---|
+| `--check-solutions` | Run each lesson's `solution:` against its tests |
+| `--strict` | Treat warnings as errors |
 
-```bash
-pyshala --lessons /app/lessons --host 0.0.0.0 --port 80 --backend-port 8000
-```
-
-## Environment Variables
-
-CLI options can also be set via environment variables:
-
-| Variable | Equivalent Option |
-|----------|-------------------|
-| `LESSONS_PATH` | `--lessons` |
-| `PYSHALA_CONFIG` | Path to config.yaml |
-
-```bash
-export LESSONS_PATH=/path/to/lessons
-pyshala
-```
-
-## Exit Codes
-
-| Code | Description |
-|------|-------------|
-| 0 | Success |
-| 1 | Error (invalid options, missing files, etc.) |
-
-## Logs
-
-PyShala logs to stdout. Set log level via Reflex configuration.
+Exit status is `0` when the course is fine and `1` otherwise. See
+[Validating a course](../lessons/validating.md).

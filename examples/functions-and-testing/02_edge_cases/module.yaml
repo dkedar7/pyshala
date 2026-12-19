@@ -1,0 +1,7 @@
+name: "Edge Cases"
+description: "Make your functions hold up on tricky inputs."
+order: 2
+lessons:
+  - 01_leap_years.yaml
+  - 02_running_totals.yaml
+  - 03_quiz.yaml

@@ -1,20 +1,14 @@
-# Docker Compose for PyShala
-# Simple single-container deployment with local code execution
-
+# docker compose up  ->  http://localhost:8080
 services:
   pyshala:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
     ports:
       - "8080:8080"
-    environment:
-      - PORT=8080
-      - API_URL=http://localhost:8080
-      - LESSONS_PATH=/lessons
-      - MAX_EXECUTION_TIME=10.0
-      - APP_NAME=Learn Python
-      - APP_DESCRIPTION=Interactive lessons with hands-on coding exercises and instant feedback
     volumes:
       - ./lessons:/lessons:ro
+    environment:
+      # The address students open. Change it when serving other machines.
+      PUBLIC_URL: http://localhost:8080
+    # Any `pyshala` option can follow, e.g. a shorter time limit:
+    # command: ["--max-execution-time", "5"]
     restart: unless-stopped

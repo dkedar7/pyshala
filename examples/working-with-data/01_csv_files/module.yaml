@@ -1,0 +1,6 @@
+name: "CSV Files"
+description: "Read rows from a spreadsheet-style file and summarize them."
+order: 1
+lessons:
+  - 01_reading_csv.yaml
+  - 02_grouping_rows.yaml

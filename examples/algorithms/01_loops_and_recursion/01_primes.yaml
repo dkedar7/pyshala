@@ -1,0 +1,103 @@
+title: "Prime Numbers"
+description: "Use loops and early returns to test for primes"
+
+instructions: |
+  # Prime Numbers
+
+  A **prime** is a whole number greater than 1 whose only divisors are 1 and
+  itself: 2, 3, 5, 7, 11, ...
+
+  To test `n`, loop over possible divisors and **return early** as soon as
+  you find one:
+
+  ```python
+  def has_even_number(numbers):
+      for n in numbers:
+          if n % 2 == 0:
+              return True   # stop looking, we have our answer
+      return False          # the loop finished without finding one
+  ```
+
+  You only need to try divisors up to the square root of `n`: if
+  `n = a * b`, one of `a` or `b` is at most `√n`. In code, loop while
+  `d * d <= n`.
+
+  ## Your task
+
+  Write two functions:
+
+  - `is_prime(n)` returns `True` if `n` is prime, otherwise `False`.
+    Numbers below 2 (including 0 and negatives) are not prime.
+  - `primes_up_to(limit)` returns a list of all primes from 2 to `limit`
+    inclusive. Use `is_prime`.
+
+  ```python
+  is_prime(7)        # True
+  is_prime(9)        # False
+  primes_up_to(20)   # [2, 3, 5, 7, 11, 13, 17, 19]
+  ```
+
+starter_code: |
+  def is_prime(n):
+      # Replace pass with your code
+      pass
+
+
+  def primes_up_to(limit):
+      # Replace pass with your code
+      pass
+
+
+  print(primes_up_to(20))
+
+solution: |
+  def is_prime(n):
+      if n < 2:
+          return False
+      d = 2
+      while d * d <= n:
+          if n % d == 0:
+              return False
+          d += 1
+      return True
+
+
+  def primes_up_to(limit):
+      return [n for n in range(2, limit + 1) if is_prime(n)]
+
+
+  print(primes_up_to(20))
+
+hints:
+  - "Handle n < 2 first: return False."
+  - "Try every d starting at 2 while d * d <= n; if n % d == 0, return False. If the loop ends, return True."
+  - "primes_up_to can loop over range(2, limit + 1) and keep the numbers where is_prime(n) is True."
+
+test_cases:
+  - description: "is_prime works on small numbers"
+    check: |
+      for n in (2, 3, 5, 7, 11, 13):
+          assert is_prime(n) is True, f"is_prime({n}) returned {is_prime(n)!r}, but {n} is prime"
+      for n in (4, 6, 9, 15, 21):
+          assert is_prime(n) is False, f"is_prime({n}) returned {is_prime(n)!r}, but {n} is not prime"
+
+  - description: "0, 1 and negative numbers are not prime"
+    check: |
+      for n in (0, 1, -7):
+          assert is_prime(n) is False, f"is_prime({n}) returned {is_prime(n)!r}; numbers below 2 are not prime"
+
+  - description: "primes_up_to(30) lists the primes in order"
+    check: |
+      result = primes_up_to(30)
+      expected = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]
+      assert result == expected, f"primes_up_to(30) returned {result!r}, expected {expected!r}"
+
+  - description: "Hidden: limits are inclusive, and larger primes"
+    hidden: true
+    check: |
+      assert primes_up_to(1) == [], f"primes_up_to(1) should be [], got {primes_up_to(1)!r}"
+      assert primes_up_to(2) == [2], f"primes_up_to(2) should be [2], got {primes_up_to(2)!r}"
+      assert primes_up_to(13)[-1] == 13, "primes_up_to(13) should include 13 itself"
+      assert is_prime(7919) is True, "7919 is prime"
+      assert is_prime(7917) is False, "7917 = 3 * 7 * 13 * 29 is not prime"
+      assert is_prime(49) is False, "49 = 7 * 7 is not prime (check divisors up to and including the square root)"
