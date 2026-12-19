@@ -18,7 +18,8 @@ class TestCLI:
         assert result == 0
         captured = capsys.readouterr()
         assert "pyshala" in captured.out
-        assert "0.1.0" in captured.out
+        from pyshala import __version__
+        assert __version__ in captured.out
 
     def test_version_short_flag(self, capsys):
         with patch.object(sys, "argv", ["pyshala", "-v"]):

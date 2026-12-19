@@ -2,12 +2,23 @@
 
 import asyncio
 import os
+import signal
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass, field
 from typing import Optional
 
 from ..models.lesson import DataFile
+
+# Default cap on captured stdout/stderr per stream. Student code that prints
+# more than this is stopped, so a runaway print loop cannot exhaust server
+# memory before the time limit kicks in.
+DEFAULT_MAX_OUTPUT_BYTES = 1_000_000
+
+# How long to keep draining pipes after the student process exits. Leftover
+# background processes may hold the pipes open; they are killed afterwards.
+_DRAIN_GRACE_SECONDS = 2.0
 
 
 @dataclass
@@ -18,17 +29,38 @@ class ExecutionResult:
     stderr: str = ""
     return_code: int = 0
     timed_out: bool = False
+    output_limit_exceeded: bool = False
+    timeout_seconds: Optional[float] = None
+    output_limit_bytes: Optional[int] = None
 
     @property
     def is_success(self) -> bool:
         """Check if execution was successful."""
-        return self.return_code == 0 and not self.timed_out
+        return (
+            self.return_code == 0
+            and not self.timed_out
+            and not self.output_limit_exceeded
+        )
 
     @property
     def error_message(self) -> str:
         """Get error message if any."""
         if self.timed_out:
+            if self.timeout_seconds is not None:
+                return (
+                    f"Execution timed out after {self.timeout_seconds:g} seconds"
+                )
             return "Execution timed out"
+        if self.output_limit_exceeded:
+            limit = (
+                f" ({self.output_limit_bytes:,} bytes)"
+                if self.output_limit_bytes
+                else ""
+            )
+            return (
+                f"Output limit exceeded{limit}. "
+                "Check for an infinite loop that prints."
+            )
         if self.stderr:
             return self.stderr
         if self.return_code != 0:
@@ -60,6 +92,171 @@ class TestRunResults:
     passed_count: int = 0
 
 
+def _decode(data: bytes) -> str:
+    """Decode process output, normalizing Windows line endings to ``\\n``."""
+    return data.decode("utf-8", errors="replace").replace("\r\n", "\n")
+
+
+async def _wait_exit(process: asyncio.subprocess.Process) -> None:
+    """Wait until the direct child exits.
+
+    ``Process.wait()`` also waits for the pipes to close (Python 3.12+), which
+    never happens while a leftover background process holds them, so poll the
+    return code instead.
+    """
+    while process.returncode is None:
+        await asyncio.sleep(0.02)
+
+
+async def _read_capped(
+    stream: asyncio.StreamReader,
+    buf: bytearray,
+    limit: int,
+    overflow: asyncio.Event,
+) -> None:
+    """Read a stream into ``buf``, stopping once ``limit`` bytes are exceeded."""
+    while True:
+        chunk = await stream.read(65536)
+        if not chunk:
+            return
+        room = limit - len(buf)
+        if room > 0:
+            buf += chunk[:room]
+        if len(chunk) > room:
+            overflow.set()
+            return
+
+
+class _WindowsJob:
+    """A Windows Job Object that owns a student process and all its children.
+
+    Processes started inside a job stay in it, so terminating the job reaches
+    background processes even after the direct child has exited (which
+    ``taskkill /T`` cannot). Best effort: if any call fails, ``create``
+    returns None and the caller falls back to ``taskkill``.
+    """
+
+    def __init__(self, handle: int, kernel32) -> None:
+        self._handle = handle
+        self._k32 = kernel32
+
+    @classmethod
+    def create(cls, pid: int) -> Optional["_WindowsJob"]:
+        if os.name != "nt":
+            return None
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.CreateJobObjectW.restype = wintypes.HANDLE
+            k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+            k32.OpenProcess.restype = wintypes.HANDLE
+            k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+            k32.SetInformationJobObject.argtypes = [
+                wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD,
+            ]
+            k32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+            k32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+            class _Basic(ctypes.Structure):
+                _fields_ = [
+                    ("PerProcessUserTimeLimit", ctypes.c_int64),
+                    ("PerJobUserTimeLimit", ctypes.c_int64),
+                    ("LimitFlags", wintypes.DWORD),
+                    ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t),
+                    ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t),
+                    ("PriorityClass", wintypes.DWORD),
+                    ("SchedulingClass", wintypes.DWORD),
+                ]
+
+            class _IoCounters(ctypes.Structure):
+                _fields_ = [
+                    (name, ctypes.c_ulonglong)
+                    for name in (
+                        "ReadOperationCount", "WriteOperationCount",
+                        "OtherOperationCount", "ReadTransferCount",
+                        "WriteTransferCount", "OtherTransferCount",
+                    )
+                ]
+
+            class _Extended(ctypes.Structure):
+                _fields_ = [
+                    ("BasicLimitInformation", _Basic),
+                    ("IoInfo", _IoCounters),
+                    ("ProcessMemoryLimit", ctypes.c_size_t),
+                    ("JobMemoryLimit", ctypes.c_size_t),
+                    ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                    ("PeakJobMemoryUsed", ctypes.c_size_t),
+                ]
+
+            job = k32.CreateJobObjectW(None, None)
+            if not job:
+                return None
+            info = _Extended()
+            info.BasicLimitInformation.LimitFlags = 0x2000  # KILL_ON_JOB_CLOSE
+            ok = k32.SetInformationJobObject(
+                job, 9, ctypes.byref(info), ctypes.sizeof(info)
+            )
+            proc = k32.OpenProcess(0x0101, False, pid)  # SET_QUOTA | TERMINATE
+            if not ok or not proc:
+                k32.CloseHandle(job)
+                return None
+            assigned = k32.AssignProcessToJobObject(job, proc)
+            k32.CloseHandle(proc)
+            if not assigned:
+                k32.CloseHandle(job)
+                return None
+            return cls(job, k32)
+        except Exception:
+            return None
+
+    def terminate(self) -> None:
+        if self._handle:
+            self._k32.TerminateJobObject(self._handle, 1)
+
+    def close(self) -> None:
+        if self._handle:
+            self._k32.CloseHandle(self._handle)
+            self._handle = 0
+
+
+async def _kill_process_tree(
+    process: asyncio.subprocess.Process, job: Optional[_WindowsJob] = None
+) -> None:
+    """Kill a student process and everything it spawned.
+
+    Killing only the direct child is not enough: code under test can start
+    subprocesses, and on Windows a venv's ``python.exe`` is a launcher whose
+    child is the real interpreter running the student's code.
+    """
+    if os.name == "nt":
+        if job is not None:
+            job.terminate()
+        if process.returncode is None:
+            await asyncio.to_thread(
+                subprocess.run,
+                ["taskkill", "/F", "/T", "/PID", str(process.pid)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+    else:
+        # The process was started in its own session, so its pid is the
+        # process-group id; this also reaches orphaned grandchildren.
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
+    if process.returncode is None:
+        try:
+            process.kill()
+        except ProcessLookupError:
+            pass
+
+
 class LocalExecutor:
     """Execute Python code locally using subprocess."""
 
@@ -67,15 +264,27 @@ class LocalExecutor:
         self,
         timeout: float = 10.0,
         python_path: Optional[str] = None,
+        max_output_bytes: Optional[int] = None,
     ):
         """Initialize the local executor.
 
         Args:
             timeout: Maximum execution time in seconds.
-            python_path: Path to Python interpreter. Defaults to 'python3'.
+            python_path: Path to Python interpreter. Defaults to the
+                ``PYTHON_PATH`` environment variable, then the current
+                interpreter.
+            max_output_bytes: Maximum captured bytes per output stream.
+                Defaults to ``MAX_OUTPUT_BYTES`` or 1,000,000.
         """
         self.timeout = float(os.getenv("MAX_EXECUTION_TIME", str(timeout)))
-        self.python_path = python_path or os.getenv("PYTHON_PATH", "python3")
+        self.python_path = (
+            python_path or os.getenv("PYTHON_PATH") or sys.executable
+        )
+        if max_output_bytes is None:
+            max_output_bytes = int(
+                os.getenv("MAX_OUTPUT_BYTES", str(DEFAULT_MAX_OUTPUT_BYTES))
+            )
+        self.max_output_bytes = max_output_bytes
 
     async def execute(
         self,
@@ -84,6 +293,9 @@ class LocalExecutor:
         data_files: Optional[list[DataFile]] = None,
     ) -> ExecutionResult:
         """Execute Python code and return the result.
+
+        The time limit covers the whole process tree: on timeout the student
+        process and any processes it started are killed.
 
         Args:
             source_code: Python source code to execute.
@@ -94,10 +306,10 @@ class LocalExecutor:
             ExecutionResult object.
         """
         # Create a temporary directory for execution
-        with tempfile.TemporaryDirectory() as tmpdir:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmpdir:
             # Write the source code
             script_path = os.path.join(tmpdir, "script.py")
-            with open(script_path, "w") as f:
+            with open(script_path, "w", encoding="utf-8") as f:
                 f.write(source_code)
 
             # Write any data files
@@ -113,40 +325,111 @@ class LocalExecutor:
                         with open(file_path, "wb") as f:
                             f.write(df.content)
 
-            # Run the code
             try:
-                process = await asyncio.create_subprocess_exec(
-                    self.python_path,
-                    script_path,
-                    stdin=asyncio.subprocess.PIPE,
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
-                    cwd=tmpdir,
-                )
-
-                try:
-                    stdout, stderr = await asyncio.wait_for(
-                        process.communicate(input=stdin.encode()),
-                        timeout=self.timeout,
-                    )
-                    return ExecutionResult(
-                        stdout=stdout.decode("utf-8", errors="replace"),
-                        stderr=stderr.decode("utf-8", errors="replace"),
-                        return_code=process.returncode or 0,
-                    )
-                except asyncio.TimeoutError:
-                    process.kill()
-                    await process.wait()
-                    return ExecutionResult(
-                        timed_out=True,
-                        return_code=-1,
-                    )
-
+                return await self._run(script_path, stdin, tmpdir)
             except Exception as e:
                 return ExecutionResult(
                     stderr=str(e),
                     return_code=-1,
                 )
+
+    async def _run(
+        self, script_path: str, stdin: str, cwd: str
+    ) -> ExecutionResult:
+        """Run a script with a time limit and capped output."""
+        group_kwargs: dict = {}
+        if os.name == "nt":
+            group_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        else:
+            group_kwargs["start_new_session"] = True
+
+        env = os.environ.copy()
+        env.setdefault("PYTHONIOENCODING", "utf-8")
+
+        process = await asyncio.create_subprocess_exec(
+            self.python_path,
+            script_path,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=cwd,
+            env=env,
+            **group_kwargs,
+        )
+        job = _WindowsJob.create(process.pid)
+
+        overflow = asyncio.Event()
+        out_buf = bytearray()
+        err_buf = bytearray()
+        limit = self.max_output_bytes
+
+        async def feed_stdin() -> None:
+            assert process.stdin is not None
+            try:
+                if stdin:
+                    process.stdin.write(stdin.encode("utf-8"))
+                    await process.stdin.drain()
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            finally:
+                try:
+                    process.stdin.close()
+                except Exception:
+                    pass
+
+        assert process.stdout is not None and process.stderr is not None
+        readers = [
+            asyncio.ensure_future(
+                _read_capped(process.stdout, out_buf, limit, overflow)
+            ),
+            asyncio.ensure_future(
+                _read_capped(process.stderr, err_buf, limit, overflow)
+            ),
+        ]
+        feeder = asyncio.ensure_future(feed_stdin())
+        exited = asyncio.ensure_future(_wait_exit(process))
+        overflowed = asyncio.ensure_future(overflow.wait())
+
+        try:
+            done, _ = await asyncio.wait(
+                {exited, overflowed},
+                timeout=self.timeout,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            timed_out = not done
+            exceeded = overflow.is_set()
+
+            if timed_out or exceeded:
+                await _kill_process_tree(process, job)
+                try:
+                    await asyncio.wait_for(_wait_exit(process), timeout=5)
+                except asyncio.TimeoutError:
+                    pass
+
+            # Drain what is left in the pipes, then clean up any background
+            # processes the student code left behind.
+            await asyncio.wait(readers, timeout=_DRAIN_GRACE_SECONDS)
+            await _kill_process_tree(process, job)
+            exceeded = overflow.is_set()
+        finally:
+            if job is not None:
+                job.close()
+            for task in (*readers, feeder, exited, overflowed):
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(
+                *readers, feeder, exited, overflowed, return_exceptions=True
+            )
+
+        return ExecutionResult(
+            stdout=_decode(out_buf),
+            stderr=_decode(err_buf),
+            return_code=-1 if (timed_out or exceeded) else (process.returncode or 0),
+            timed_out=timed_out,
+            output_limit_exceeded=exceeded and not timed_out,
+            timeout_seconds=self.timeout,
+            output_limit_bytes=limit,
+        )
 
     async def run_tests(
         self,
@@ -181,7 +464,7 @@ class LocalExecutor:
 
             # Normalize output for comparison (strip trailing whitespace)
             actual = exec_result.stdout.rstrip()
-            expected_normalized = expected.rstrip()
+            expected_normalized = expected.replace("\r\n", "\n").rstrip()
 
             passed = exec_result.is_success and actual == expected_normalized
 

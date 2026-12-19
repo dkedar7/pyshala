@@ -121,3 +121,112 @@ class TestVersion:
         parts = __version__.split(".")
         assert len(parts) >= 2
         assert all(part.isdigit() for part in parts[:2])
+
+
+class TestZeroConfig:
+    """Regression tests: `pip install pyshala && pyshala` must work anywhere."""
+
+    def test_falls_back_to_sample_lessons(self, tmp_path, monkeypatch):
+        sample = tmp_path / "sample_lessons"
+        sample.mkdir()
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr("pyshala.app.bundled_lessons_path", lambda: sample)
+
+        app = PyShala()
+
+        assert app.using_sample_lessons
+        assert app.lessons_path == str(sample.resolve())
+
+    def test_prefers_local_lessons_dir(self, tmp_path, monkeypatch):
+        (tmp_path / "lessons").mkdir()
+        sample = tmp_path / "sample_lessons"
+        sample.mkdir()
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr("pyshala.app.bundled_lessons_path", lambda: sample)
+
+        app = PyShala()
+
+        assert not app.using_sample_lessons
+        assert app.lessons_path == str((tmp_path / "lessons").resolve())
+
+    def test_explicit_missing_path_still_errors(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(
+            "pyshala.app.bundled_lessons_path", lambda: tmp_path
+        )
+        with pytest.raises(ValueError, match="does not exist"):
+            PyShala(lessons_path=str(tmp_path / "missing"))
+
+    def test_file_instead_of_directory_errors(self, tmp_path):
+        f = tmp_path / "lesson.yaml"
+        f.write_text("title: x")
+        with pytest.raises(ValueError, match="not a directory"):
+            PyShala(lessons_path=str(f))
+
+
+class TestWorkspace:
+    """Regression tests: Reflex must run from a dir that has rxconfig.py."""
+
+    def test_installed_package_gets_workspace(self, tmp_path, monkeypatch):
+        pkg = tmp_path / "site-packages" / "pyshala"
+        (pkg / "_app" / "assets").mkdir(parents=True)
+        (pkg / "_app" / "rxconfig.py").write_text("config = None\n")
+        (pkg / "_app" / "assets" / "favicon.ico").write_bytes(b"ico")
+        home = tmp_path / "home"
+        monkeypatch.setenv("PYSHALA_HOME", str(home))
+        lessons = tmp_path / "lessons"
+        lessons.mkdir()
+
+        app = PyShala(lessons_path=str(lessons))
+        monkeypatch.setattr(app, "_get_pyshala_dir", lambda: pkg)
+        workspace = app._prepare_workspace()
+
+        assert workspace == home / "app"
+        assert (workspace / "rxconfig.py").read_text() == "config = None\n"
+        assert (workspace / "assets" / "favicon.ico").read_bytes() == b"ico"
+        # Idempotent: a second start reuses the workspace.
+        assert app._prepare_workspace() == workspace
+
+    def test_source_checkout_uses_repo_root(self, tmp_path):
+        lessons = tmp_path / "lessons"
+        lessons.mkdir()
+        app = PyShala(lessons_path=str(lessons))
+        repo_root = Path(__file__).resolve().parent.parent
+        assert app._prepare_workspace() == repo_root
+
+    def test_run_uses_workspace_as_cwd(self, tmp_path, monkeypatch):
+        from unittest.mock import patch
+
+        lessons = tmp_path / "lessons"
+        lessons.mkdir()
+        app = PyShala(lessons_path=str(lessons))
+        monkeypatch.setattr(app, "_prepare_workspace", lambda: tmp_path)
+        with patch("pyshala.app.subprocess.run") as run:
+            app.run()
+        assert run.call_args.kwargs["cwd"] == tmp_path
+        assert run.call_args.args[0][1:4] == ["-m", "reflex", "run"]
+
+
+class TestPackaging:
+    """Regression tests for what the wheel needs to ship."""
+
+    def test_version_matches_pyproject(self):
+        try:
+            import tomllib
+        except ModuleNotFoundError:  # Python 3.10
+            pytest.skip("tomllib needs Python 3.11+")
+        root = Path(__file__).resolve().parent.parent
+        data = tomllib.loads((root / "pyproject.toml").read_text())
+        assert __version__ == data["project"]["version"]
+
+    def test_wheel_force_includes_runtime_files(self):
+        try:
+            import tomllib
+        except ModuleNotFoundError:
+            pytest.skip("tomllib needs Python 3.11+")
+        root = Path(__file__).resolve().parent.parent
+        data = tomllib.loads((root / "pyproject.toml").read_text())
+        wheel = data["tool"]["hatch"]["build"]["targets"]["wheel"]
+        assert wheel["force-include"]["rxconfig.py"] == "pyshala/_app/rxconfig.py"
+        assert wheel["force-include"]["lessons"] == "pyshala/sample_lessons"
+        for src in wheel["force-include"]:
+            assert (root / src).exists(), src

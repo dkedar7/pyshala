@@ -1,10 +1,27 @@
 """PyShala application class for programmatic usage."""
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 from typing import Optional
+
+DEFAULT_LESSONS_DIR = "./lessons"
+
+
+def bundled_lessons_path() -> Optional[Path]:
+    """Return the sample course shipped inside the package, if present."""
+    path = Path(__file__).parent / "sample_lessons"
+    return path if path.is_dir() else None
+
+
+def pyshala_home() -> Path:
+    """Directory where PyShala keeps its Reflex workspace and data.
+
+    Override with the ``PYSHALA_HOME`` environment variable.
+    """
+    return Path(os.getenv("PYSHALA_HOME") or Path.home() / ".pyshala")
 
 
 class PyShala:
@@ -21,7 +38,7 @@ class PyShala:
 
     def __init__(
         self,
-        lessons_path: str = "./lessons",
+        lessons_path: Optional[str] = None,
         host: str = "0.0.0.0",
         port: int = 3000,
         backend_port: int = 8000,
@@ -35,6 +52,8 @@ class PyShala:
 
         Args:
             lessons_path: Path to the directory containing lesson YAML files.
+                Defaults to ``./lessons`` if it exists, otherwise the sample
+                course bundled with PyShala.
             host: Host address to bind the frontend server.
             port: Port for the frontend server.
             backend_port: Port for the backend API server.
@@ -45,6 +64,14 @@ class PyShala:
             app_name: Application name displayed in the UI.
             app_description: Application description displayed on the home page.
         """
+        self.using_sample_lessons = False
+        if lessons_path is None:
+            lessons_path = DEFAULT_LESSONS_DIR
+            sample = bundled_lessons_path()
+            if not Path(lessons_path).exists() and sample is not None:
+                lessons_path = str(sample)
+                self.using_sample_lessons = True
+
         self.lessons_path = str(Path(lessons_path).resolve())
         self.host = host
         self.port = port
@@ -57,7 +84,16 @@ class PyShala:
 
         # Validate lessons path
         if not Path(self.lessons_path).exists():
-            raise ValueError(f"Lessons path does not exist: {self.lessons_path}")
+            raise ValueError(
+                f"Lessons path does not exist: {self.lessons_path}\n"
+                "Pass the folder that holds your lesson modules, e.g. "
+                "`pyshala ./my_lessons`, or run `pyshala` with no path to "
+                "start the bundled sample course."
+            )
+        if not Path(self.lessons_path).is_dir():
+            raise ValueError(
+                f"Lessons path is not a directory: {self.lessons_path}"
+            )
 
     def _setup_environment(self) -> dict:
         """Set up environment variables for the app."""
@@ -73,6 +109,35 @@ class PyShala:
         """Get the pyshala package directory."""
         return Path(__file__).parent
 
+    def _prepare_workspace(self) -> Path:
+        """Return the directory to run Reflex from, creating it if needed.
+
+        From a source checkout this is the repository root (where
+        ``rxconfig.py`` lives). From an installed package it is
+        ``$PYSHALA_HOME/app``, populated with the ``rxconfig.py`` and assets
+        shipped inside the wheel; Reflex keeps its build cache there, so
+        later starts are faster.
+        """
+        pkg_dir = self._get_pyshala_dir()
+        template = pkg_dir / "_app"
+        if not template.is_dir():
+            repo_root = pkg_dir.parent
+            if (repo_root / "rxconfig.py").is_file():
+                return repo_root
+            raise RuntimeError(
+                "PyShala installation is incomplete: rxconfig.py not found. "
+                "Reinstall with `pip install --force-reinstall pyshala`."
+            )
+
+        workspace = pyshala_home() / "app"
+        workspace.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(template / "rxconfig.py", workspace / "rxconfig.py")
+        if (template / "assets").is_dir():
+            shutil.copytree(
+                template / "assets", workspace / "assets", dirs_exist_ok=True
+            )
+        return workspace
+
     def run(self, env: Optional[str] = None) -> None:
         """Run the PyShala application.
 
@@ -83,7 +148,7 @@ class PyShala:
             env: Environment mode ('dev' or 'prod'). Defaults to 'dev'.
         """
         env_vars = self._setup_environment()
-        pyshala_dir = self._get_pyshala_dir()
+        workspace = self._prepare_workspace()
 
         cmd = [
             sys.executable, "-m", "reflex", "run",
@@ -98,14 +163,18 @@ class PyShala:
 
         print(f"Starting {self.app_name}...")
         print(f"  Lessons: {self.lessons_path}")
+        if self.using_sample_lessons:
+            print(
+                "  (No ./lessons folder here, so serving the bundled sample "
+                "course. Run `pyshala <path>` to serve your own.)"
+            )
         print(f"  Frontend: http://{self.host}:{self.port}")
         print(f"  Backend: http://{self.host}:{self.backend_port}")
         print()
 
-        # Run from the project root (parent of pyshala package) where rxconfig.py is located
         subprocess.run(
             cmd,
-            cwd=pyshala_dir.parent,
+            cwd=workspace,
             env=env_vars,
         )
 
@@ -116,7 +185,7 @@ class PyShala:
             output_dir: Directory to export the built application to.
         """
         env_vars = self._setup_environment()
-        pyshala_dir = self._get_pyshala_dir()
+        workspace = self._prepare_workspace()
 
         cmd = [
             sys.executable, "-m", "reflex", "export",
@@ -127,7 +196,7 @@ class PyShala:
 
         subprocess.run(
             cmd,
-            cwd=pyshala_dir.parent,
+            cwd=workspace,
             env=env_vars,
         )
 
@@ -135,7 +204,7 @@ class PyShala:
 
 
 def create_app(
-    lessons_path: str = "./lessons",
+    lessons_path: Optional[str] = None,
     **kwargs,
 ) -> PyShala:
     """Create a PyShala application instance.

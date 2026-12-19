@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- `pip install pyshala && pyshala` now starts the app. The wheel did not ship
+  `rxconfig.py`, so Reflex had no config to run from; PyShala now runs Reflex
+  from a workspace in `~/.pyshala/app` (override with `PYSHALA_HOME`) built
+  from files shipped inside the package. The stray top-level `assets/`
+  package is gone from site-packages.
+- Grading on Windows: multi-line output (`\r\n`) no longer fails tests that
+  expect `\n`.
+- The execution time limit now kills the whole process tree, including
+  subprocesses started by student code (process group on Linux/macOS, Job
+  Object on Windows, where a venv `python.exe` launcher previously kept the
+  real interpreter running).
+- A background process left behind by student code no longer stalls grading.
+- `pyshala --version` reported 0.1.0; the version now comes from package metadata.
+
+### Added
+- Zero-config start: with no lessons path and no `./lessons` folder, `pyshala`
+  serves the bundled sample course.
+- Output limit: student code that prints more than 1 MB per stream (configurable
+  with `MAX_OUTPUT_BYTES`) is stopped with a clear "Output limit exceeded"
+  message instead of filling server memory.
+- Clearer errors for a missing or non-directory lessons path.
+- Test workflow: pytest on Python 3.10–3.13 (plus Windows), and a clean-venv
+  wheel install that boots the app and checks both servers respond.
+
 ## [0.1.1] - 2026-01-18
 
 ### Added
