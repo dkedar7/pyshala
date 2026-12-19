@@ -1,7 +1,28 @@
 """Lesson and TestCase data models."""
 
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
+
+
+def _text(value: Any) -> str:
+    """YAML turns `42` or `true` into non-strings; lessons need text."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "True" if value else "False"
+    return str(value)
+
+
+def _text_list(value: Any) -> list[str]:
+    """Accept a single value or a list (``correct: "b"`` or ``[a, b]``)."""
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        return [_text(v) for v in value]
+    return [_text(value)]
+
+
+MATCH_MODES = ("exact", "contains", "regex")
 
 
 @dataclass
@@ -18,7 +39,7 @@ class QuestionOption:
     @classmethod
     def from_dict(cls, data: dict) -> "QuestionOption":
         """Create from dictionary."""
-        return cls(id=data.get("id", ""), text=data.get("text", ""))
+        return cls(id=_text(data.get("id", "")), text=_text(data.get("text", "")))
 
 
 @dataclass
@@ -48,12 +69,12 @@ class Question:
         """Create from dictionary."""
         options = [QuestionOption.from_dict(opt) for opt in data.get("options", [])]
         return cls(
-            id=data.get("id", ""),
-            type=data.get("type", "mcq"),
-            text=data.get("text", ""),
+            id=_text(data.get("id", "")),
+            type=_text(data.get("type", "mcq")),
+            text=_text(data.get("text", "")),
             options=options,
-            multi_select=data.get("multi_select", False),
-            correct=data.get("correct", []),
+            multi_select=bool(data.get("multi_select", False)),
+            correct=_text_list(data.get("correct")),
         )
 
 
@@ -65,6 +86,16 @@ class TestCase:
     expected_output: str = ""
     description: str = ""
     hidden: bool = False
+    # How stdout is compared with expected_output: exact, contains or regex.
+    match: str = "exact"
+    ignore_case: bool = False
+    # Ignore differences in spacing: runs of spaces/tabs collapse to one,
+    # leading/trailing whitespace on each line and blank lines are ignored.
+    ignore_whitespace: bool = False
+    # Python code run after the student's code in the same process, e.g.
+    # ``assert add(2, 3) == 5``. The test passes if it exits cleanly (and
+    # stdout matches expected_output, when one is given).
+    check: str = ""
 
     def to_dict(self) -> dict:
         """Convert to dictionary for serialization."""
@@ -73,16 +104,24 @@ class TestCase:
             "expected_output": self.expected_output,
             "description": self.description,
             "hidden": self.hidden,
+            "match": self.match,
+            "ignore_case": self.ignore_case,
+            "ignore_whitespace": self.ignore_whitespace,
+            "check": self.check,
         }
 
     @classmethod
     def from_dict(cls, data: dict) -> "TestCase":
         """Create from dictionary."""
         return cls(
-            stdin=data.get("stdin", ""),
-            expected_output=data.get("expected_output", ""),
-            description=data.get("description", ""),
-            hidden=data.get("hidden", False),
+            stdin=_text(data.get("stdin", "")),
+            expected_output=_text(data.get("expected_output", "")),
+            description=_text(data.get("description", "")),
+            hidden=bool(data.get("hidden", False)),
+            match=_text(data.get("match", "exact")).lower() or "exact",
+            ignore_case=bool(data.get("ignore_case", False)),
+            ignore_whitespace=bool(data.get("ignore_whitespace", False)),
+            check=_text(data.get("check", "")),
         )
 
 
@@ -125,6 +164,9 @@ class Lesson:
     test_cases: list[TestCase] = field(default_factory=list)
     data_files: list[DataFile] = field(default_factory=list)
     questions: list[Question] = field(default_factory=list)  # For quiz lessons
+    hints: list[str] = field(default_factory=list)
+    solution: str = ""  # Reference solution; server-side only
+    timeout: Optional[float] = None  # Per-lesson time limit override (seconds)
 
     def to_dict(self) -> dict:
         """Convert to dictionary for serialization."""
@@ -140,6 +182,9 @@ class Lesson:
             "test_cases": [tc.to_dict() for tc in self.test_cases],
             "data_files": [df.to_dict() for df in self.data_files],
             "questions": [q.to_dict() for q in self.questions],
+            "hints": list(self.hints),
+            "solution": self.solution,
+            "timeout": self.timeout,
         }
 
     @classmethod

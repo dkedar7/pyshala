@@ -5,49 +5,55 @@ order: 4
 instructions: |
   # Working with Data Files
 
-  Python is great for working with data! Let's learn to read CSV files using the `pandas` library.
+  Lessons can come with data files. Python's built-in `csv` module reads them,
+  no extra packages needed.
 
   ## Reading a CSV File
 
   ```python
-  import pandas as pd
+  import csv
 
-  df = pd.read_csv("filename.csv")
+  with open("people.csv") as f:
+      for row in csv.DictReader(f):
+          print(row["name"], row["age"])
   ```
 
-  ## Basic DataFrame Operations
-
-  ```python
-  # See the first few rows
-  print(df.head())
-
-  # Get a single column
-  ages = df["age"]
-
-  # Calculate statistics
-  total = df["amount"].sum()
-  average = df["amount"].mean()
-  ```
+  Each `row` is a dictionary keyed by the column names. Values are text, so
+  convert them with `int()` or `float()` before doing math.
 
   ## Your Task
 
-  You have access to a file called `sales.csv` with the following columns:
-  - `product`: Product name
-  - `quantity`: Number sold
-  - `price`: Price per item
+  You have a file called `sales.csv` with these columns:
+  - `product`: product name
+  - `quantity`: number sold
+  - `price`: price per item
 
-  Write a program that prints the **total quantity** of all products sold.
-
-  **Hint:** Use `.sum()` on the quantity column!
+  Print the **total quantity** of all products sold.
 
 starter_code: |
-  import pandas as pd
+  import csv
 
-  # Read the CSV file
-  df = pd.read_csv("sales.csv")
+  total = 0
+  with open("sales.csv") as f:
+      for row in csv.DictReader(f):
+          # Add this row's quantity to total
+          pass
 
-  # Calculate and print the total quantity sold
+  print(total)
 
+solution: |
+  import csv
+
+  total = 0
+  with open("sales.csv") as f:
+      for row in csv.DictReader(f):
+          total += int(row["quantity"])
+
+  print(total)
+
+hints:
+  - "row[\"quantity\"] gives you the quantity as text."
+  - "Convert it with int() and add it to total: total += int(row[\"quantity\"])"
 
 data_files:
   - name: sales.csv

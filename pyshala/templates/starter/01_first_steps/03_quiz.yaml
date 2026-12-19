@@ -1,0 +1,39 @@
+title: "Quick Check"
+description: "A short quiz"
+type: quiz
+
+instructions: |
+  # Quick Check
+
+  Answer every question, then press **Submit**.
+
+questions:
+  - id: q1
+    type: mcq
+    text: "What does `print(2 + 3)` show?"
+    options:
+      - id: a
+        text: "2 + 3"
+      - id: b
+        text: "5"
+      - id: c
+        text: "23"
+    correct: b
+
+  - id: q2
+    type: mcq
+    text: "Which of these define a function? (select all that apply)"
+    multi_select: true
+    options:
+      - id: a
+        text: "`def greet():`"
+      - id: b
+        text: "`function greet():`"
+      - id: c
+        text: "`def greet(name):`"
+    correct: [a, c]
+
+  - id: q3
+    type: text
+    text: "Which keyword sends a value back from a function?"
+    correct: [return]

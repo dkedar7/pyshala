@@ -35,3 +35,10 @@ test_cases:
   - description: "Prints 'Hello, World!'"
     stdin: ""
     expected_output: "Hello, World!"
+
+solution: |
+  print("Hello, World!")
+
+hints:
+  - "Put the text inside print( ), wrapped in quotes."
+  - "Check the punctuation: a comma after Hello and an exclamation mark at the end."

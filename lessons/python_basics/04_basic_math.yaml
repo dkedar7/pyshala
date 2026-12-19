@@ -61,3 +61,11 @@ test_cases:
   - description: "Handles negative numbers"
     stdin: "-5\n10"
     expected_output: "5"
+
+solution: |
+  a = int(input())
+  b = int(input())
+  print(a + b)
+
+hints:
+  - "The numbers are already read for you; add them with +."

@@ -1,0 +1,29 @@
+title: "Hello, World"
+description: "Your first program"
+
+instructions: |
+  # Hello, World
+
+  `print()` shows text on the screen:
+
+  ```python
+  print("Hi there")
+  ```
+
+  **Your task:** print exactly `Hello, World!`
+
+  Use **Run** to try your code, then **Submit** to check it.
+
+starter_code: |
+  # Write your code below
+
+solution: |
+  print("Hello, World!")
+
+hints:
+  - "Call print() with the text in quotes."
+  - 'The exact text is: Hello, World!  (capital H, comma, exclamation mark)'
+
+test_cases:
+  - description: "Prints the greeting"
+    expected_output: "Hello, World!"
