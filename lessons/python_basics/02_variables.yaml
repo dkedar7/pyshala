@@ -50,6 +50,18 @@ test_cases:
     stdin: ""
     expected_output: "Python\n3"
 
-  - description: "Uses correct variable names"
-    stdin: ""
-    expected_output: "Python\n3"
+  - description: "Uses the variables language and version"
+    check: |
+      assert language == "Python", f"language is {language!r}, expected 'Python'"
+      assert version == 3, f"version is {version!r}, expected the number 3"
+
+solution: |
+  language = "Python"
+  version = 3
+
+  print(language)
+  print(version)
+
+hints:
+  - "Text goes in quotes (\"Python\"); numbers don't (3)."
+  - "Call print() once per variable to get two lines."

@@ -66,3 +66,15 @@ test_cases:
   - description: "Identifies negative numbers"
     stdin: "-7"
     expected_output: "negative"
+
+solution: |
+  number = int(input())
+  if number > 0:
+      print("positive")
+  elif number == 0:
+      print("zero")
+  else:
+      print("negative")
+
+hints:
+  - "Check > 0 first, then == 0 with elif, and use else for the rest."

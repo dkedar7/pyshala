@@ -66,18 +66,30 @@ class ConfigLoader:
         """
         if self._config is not None:
             return self._config
+        self._mtime = self._current_mtime()
 
         if self._config_path and self._config_path.exists():
             try:
-                with open(self._config_path) as f:
+                with open(self._config_path, encoding="utf-8") as f:
                     data = yaml.safe_load(f) or {}
                 self._config = AppConfig.from_dict(data)
-            except (OSError, yaml.YAMLError):
+            except (OSError, UnicodeDecodeError, yaml.YAMLError):
                 self._config = AppConfig()
         else:
             self._config = AppConfig()
 
         return self._config
+
+    def _current_mtime(self) -> float:
+        try:
+            return self._config_path.stat().st_mtime if self._config_path else 0.0
+        except OSError:
+            return 0.0
+
+    def reload_if_changed(self) -> None:
+        """Pick up edits to config.yaml without a restart."""
+        if self._config is not None and self._current_mtime() != getattr(self, "_mtime", 0.0):
+            self.reload()
 
     def get_config(self) -> AppConfig:
         """Get the current configuration (loads if needed).
@@ -109,6 +121,8 @@ def get_config_loader() -> ConfigLoader:
     if _config_loader is None:
         _config_loader = ConfigLoader()
         _config_loader.load()
+    else:
+        _config_loader.reload_if_changed()
     return _config_loader
 
 

@@ -1,0 +1,5 @@
+# App settings. Every field is optional.
+title: "My Python Course"
+subtitle: "Learn by doing"
+description: "Short lessons with instant feedback on every exercise."
+icon: "graduation-cap"   # any Lucide icon name: https://lucide.dev/icons

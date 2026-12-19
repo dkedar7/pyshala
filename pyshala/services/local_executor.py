@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from ..models.lesson import DataFile
+from .grading import describe_check_failure, outputs_match, with_check
 
 # Default cap on captured stdout/stderr per stream. Student code that prints
 # more than this is stopped, so a runaway print loop cannot exhaust server
@@ -382,6 +383,7 @@ class LocalExecutor:
         source_code: str,
         stdin: str = "",
         data_files: Optional[list[DataFile]] = None,
+        timeout: Optional[float] = None,
     ) -> ExecutionResult:
         """Execute Python code and return the result.
 
@@ -392,6 +394,7 @@ class LocalExecutor:
             source_code: Python source code to execute.
             stdin: Standard input for the program.
             data_files: Additional data files to make available.
+            timeout: Time limit for this run; defaults to the executor's.
 
         Returns:
             ExecutionResult object.
@@ -429,7 +432,9 @@ class LocalExecutor:
 
             try:
                 async with self._get_semaphore():
-                    return await self._run(script_path, stdin, tmpdir)
+                    return await self._run(
+                        script_path, stdin, tmpdir, timeout or self.timeout
+                    )
             except Exception as e:
                 return ExecutionResult(
                     stderr=str(e),
@@ -437,7 +442,7 @@ class LocalExecutor:
                 )
 
     async def _run(
-        self, script_path: str, stdin: str, cwd: str
+        self, script_path: str, stdin: str, cwd: str, timeout: float
     ) -> ExecutionResult:
         """Run a script with a time limit and capped output."""
         group_kwargs: dict = {}
@@ -500,7 +505,7 @@ class LocalExecutor:
         try:
             done, _ = await asyncio.wait(
                 {exited, overflowed},
-                timeout=self.timeout,
+                timeout=timeout,
                 return_when=asyncio.FIRST_COMPLETED,
             )
             timed_out = not done
@@ -534,7 +539,7 @@ class LocalExecutor:
             return_code=-1 if (timed_out or exceeded) else (process.returncode or 0),
             timed_out=timed_out,
             output_limit_exceeded=exceeded and not timed_out,
-            timeout_seconds=self.timeout,
+            timeout_seconds=timeout,
             output_limit_bytes=limit,
         )
 
@@ -543,14 +548,17 @@ class LocalExecutor:
         source_code: str,
         test_cases: list[dict],
         data_files: Optional[list[DataFile]] = None,
+        timeout: Optional[float] = None,
     ) -> TestRunResults:
         """Run code against multiple test cases.
 
         Args:
             source_code: Python source code to execute.
-            test_cases: List of test case dictionaries with stdin,
-                       expected_output, description, and hidden.
+            test_cases: Test case dictionaries (see ``TestCase.to_dict``):
+                stdin, expected_output, description, hidden, match,
+                ignore_case, ignore_whitespace, check.
             data_files: Additional files to include.
+            timeout: Per-run time limit; defaults to the executor's.
 
         Returns:
             TestRunResults object.
@@ -558,31 +566,52 @@ class LocalExecutor:
         results = TestRunResults(total_tests=len(test_cases))
 
         for i, tc in enumerate(test_cases):
-            stdin = tc.get("stdin", "")
-            expected = tc.get("expected_output", "")
-            description = tc.get("description", f"Test {i + 1}")
-            hidden = tc.get("hidden", False)
+            stdin = tc.get("stdin", "") or ""
+            expected = tc.get("expected_output", "") or ""
+            description = tc.get("description") or f"Test {i + 1}"
+            hidden = bool(tc.get("hidden", False))
+            check = tc.get("check", "") or ""
+            # Without a check, stdout is always compared (a missing
+            # expected_output means "prints nothing", as before). With a
+            # check, stdout is compared only if an expected_output is given.
+            has_expected = not check or expected != ""
 
             exec_result = await self.execute(
-                source_code=source_code,
+                source_code=with_check(source_code, check),
                 stdin=stdin,
                 data_files=data_files,
+                timeout=timeout,
             )
 
-            # Normalize output for comparison (strip trailing whitespace)
-            actual = exec_result.stdout.rstrip()
-            expected_normalized = expected.replace("\r\n", "\n").rstrip()
+            output_ok = (not has_expected) or outputs_match(
+                exec_result.stdout,
+                expected,
+                match=tc.get("match", "exact") or "exact",
+                ignore_case=bool(tc.get("ignore_case", False)),
+                ignore_whitespace=bool(tc.get("ignore_whitespace", False)),
+            )
+            passed = exec_result.is_success and output_ok
 
-            passed = exec_result.is_success and actual == expected_normalized
+            error_message = ""
+            if not passed:
+                if (
+                    check
+                    and exec_result.return_code != 0
+                    and not exec_result.timed_out
+                    and not exec_result.output_limit_exceeded
+                ):
+                    error_message = describe_check_failure(exec_result.stderr)
+                else:
+                    error_message = exec_result.error_message
 
             test_result = TestResult(
                 test_index=i,
                 description=description,
                 passed=passed,
                 stdin=stdin,
-                expected_output=expected,
+                expected_output=expected if has_expected else "",
                 actual_output=exec_result.stdout,
-                error_message=exec_result.error_message if not passed else "",
+                error_message=error_message,
                 hidden=hidden,
             )
 

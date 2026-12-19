@@ -1,0 +1,9 @@
+name: "First Steps"
+description: "Printing, functions and a quick quiz."
+order: 1
+
+# Lessons appear in this order. Files not listed here are not shown.
+lessons:
+  - 01_hello.yaml
+  - 02_functions.yaml
+  - 03_quiz.yaml

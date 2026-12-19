@@ -52,3 +52,10 @@ test_cases:
   - description: "Handles names with spaces"
     stdin: "Mary Jane"
     expected_output: "Welcome, Mary Jane!"
+
+solution: |
+  name = input()
+  print(f"Welcome, {name}!")
+
+hints:
+  - "An f-string puts a variable inside text: f\"Hi {name}\""

@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `pyshala validate PATH`: checks a course and reports each problem with its
+  file, field (or line number for YAML syntax errors) and a fix: typos in
+  field names ("did you mean 'title'?"), missing data files, invalid regexes,
+  quiz answers that point at missing options, and more. Exits non-zero on
+  errors; `--strict` also fails on warnings.
+- `pyshala validate --check-solutions` runs each lesson's `solution:` against
+  its tests, so you know every lesson is solvable.
+- `pyshala new PATH` creates a working starter course.
+- `pyshala` prints lesson problems at startup instead of silently dropping
+  broken lessons.
+- Lessons and `config.yaml` reload when you edit them: refresh the browser,
+  no restart needed.
+- New lesson fields (all optional, existing lessons are unchanged):
+  - `check:` on a test case: Python code that runs after the student's code,
+    e.g. `assert add(2, 3) == 5`, so lessons can test functions, not just
+    printed output. A failing assert's message is shown to the student.
+  - `match: exact | contains | regex`, `ignore_case:` and
+    `ignore_whitespace:` on a test case.
+  - `solution:` (never sent to the browser), `hints:`, and a per-lesson
+    `timeout:`.
+
+### Fixed
+- Lesson files are read as UTF-8 on every platform. On Windows, lessons with
+  curly quotes, accents or non-Latin text crashed or showed garbled text.
+- `expected_output: 42` (a number in YAML) no longer crashes grading.
+- `correct: Paris` (a single text answer without a list) was treated as the
+  list of letters `P, a, r, i, s`.
+- The bundled sample course's data lesson required pandas, which isn't
+  installed with PyShala; it now uses the built-in `csv` module. Every
+  sample lesson has a solution and hints, and passes
+  `pyshala validate --check-solutions`.
+
 ### Security
 - Hidden test cases no longer reach the browser. Test inputs and expected
   outputs used to be part of the client-synced app state; grading now reads

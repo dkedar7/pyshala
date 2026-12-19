@@ -67,3 +67,11 @@ test_cases:
   - description: "Prints nothing for negative"
     stdin: "-3"
     expected_output: ""
+
+solution: |
+  number = int(input())
+  if number > 0:
+      print("positive")
+
+hints:
+  - "Use if number > 0: and indent the print under it."
