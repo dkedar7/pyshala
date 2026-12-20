@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-20
+
 ### Fixed
 - `pyshala validate` no longer adds a misleading "No lessons found" error when
   lesson files exist but contain invalid YAML; it reports the YAML error alone.
