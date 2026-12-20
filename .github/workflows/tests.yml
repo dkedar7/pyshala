@@ -52,7 +52,7 @@ jobs:
           node-version: "22"
 
       - name: Build wheel
-        run: uv build --wheel -o "$RUNNER_TEMP/dist"
+        run: uv build -o "$RUNNER_TEMP/dist"  # wheel built from the sdist, as pip does for source installs
 
       - name: Install into a clean venv
         run: |

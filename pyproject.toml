@@ -73,6 +73,7 @@ include = [
     "/pyshala",
     "/assets",
     "/lessons",
+    "/examples",
     "/rxconfig.py",
     "/README.md",
     "/CHANGELOG.md",
