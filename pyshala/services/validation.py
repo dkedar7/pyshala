@@ -30,6 +30,23 @@ QUESTION_KEYS = {"id", "type", "text", "options", "multi_select", "correct"}
 OPTION_KEYS = {"id", "text"}
 DATA_FILE_KEYS = {"name", "path"}
 MODULE_KEYS = {"name", "description", "order", "lessons", "id"}
+# Field names authors often reach for, mapped to the real ones. Used only to
+# suggest a fix; the alias itself is still ignored.
+FIELD_ALIASES = {
+    "question": "text", "prompt": "text",
+    "answer": "correct", "answers": "correct", "correct_answer": "correct",
+    "correct_answers": "correct", "solution_index": "correct",
+    "choices": "options",
+    "input": "stdin", "inputs": "stdin",
+    "output": "expected_output", "expected": "expected_output",
+    "stdout": "expected_output",
+    "tests": "test_cases", "cases": "test_cases",
+    "name": "title",
+    "starter": "starter_code", "template": "starter_code", "code": "starter_code",
+    "hint": "hints",
+    "time_limit": "timeout",
+    "files": "data_files",
+}
 CONFIG_KEYS = {
     "title", "subtitle", "description", "about_url", "about_text", "icon",
     "show_solutions",
@@ -65,7 +82,11 @@ class _Collector:
         for key in data:
             if key in allowed:
                 continue
-            close = difflib.get_close_matches(str(key), sorted(allowed), n=1)
+            alias = FIELD_ALIASES.get(str(key).lower())
+            close = (
+                [alias] if alias in allowed
+                else difflib.get_close_matches(str(key), sorted(allowed), n=1)
+            )
             hint = f" Did you mean '{close[0]}'?" if close else ""
             where = f"{location}.{key}" if location else str(key)
             self.warn(f"Unknown field '{key}' is ignored.{hint}", where)
@@ -340,6 +361,7 @@ def validate_course(lessons_path: str | Path) -> list[Issue]:
         ))
 
     lesson_count = 0
+    unreadable = 0
     for module_dir in module_dirs:
         module_file = module_dir / "module.yaml"
         listed: Optional[list] = None
@@ -363,7 +385,9 @@ def validate_course(lessons_path: str | Path) -> list[Issue]:
             if not errs:
                 issues += validate_lesson_data(data, f, rel(f))
                 lesson_count += 1
-    if lesson_count == 0:
+            else:
+                unreadable += 1
+    if lesson_count == 0 and unreadable == 0:
         issues.append(Issue(
             str(root),
             "No lessons found. Expected lessons/<module>/<lesson>.yaml "
