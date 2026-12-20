@@ -210,6 +210,32 @@ def test_empty_course_explains_layout(tmp_path):
     assert "No lessons found" in joined and "pyshala new" in joined
 
 
+
+def test_unreadable_lesson_is_not_reported_as_no_lessons(tmp_path):
+    root = course(tmp_path, "title: x\ninstructions: a: b\n")
+    joined = "\n".join(messages(validate_course(root)))
+    assert "Invalid YAML" in joined
+    assert "No lessons found" not in joined
+
+
+def test_unknown_field_suggests_the_real_name(tmp_path):
+    root = course(tmp_path, (
+        "type: quiz\ninstructions: x\nquestions:\n"
+        "  - id: q1\n    question: Pick\n    choices:\n      - {id: a, text: A}\n"
+        "      - {id: b, text: B}\n    answer: a\n"
+    ))
+    joined = "\n".join(messages(validate_course(root)))
+    assert "Unknown field 'question' is ignored. Did you mean 'text'?" in joined
+    assert "Unknown field 'choices' is ignored. Did you mean 'options'?" in joined
+    assert "Unknown field 'answer' is ignored. Did you mean 'correct'?" in joined
+
+    root = course(tmp_path / "b", (
+        "title: x\ninstructions: x\ntest_cases:\n  - input: '1'\n    output: '1'\n"
+    ))
+    joined = "\n".join(messages(validate_course(root)))
+    assert "Did you mean 'stdin'?" in joined
+    assert "Did you mean 'expected_output'?" in joined
+
 # --- CLI ------------------------------------------------------------------------
 
 def test_new_creates_valid_course(tmp_path, capsys):

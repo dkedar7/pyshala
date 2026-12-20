@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `pyshala validate` no longer adds a misleading "No lessons found" error when
+  lesson files exist but contain invalid YAML; it reports the YAML error alone.
+- Unknown lesson fields now suggest the real name for common synonyms, such as
+  `question` → `text`, `answer` → `correct`, `choices` → `options`,
+  `input` → `stdin` and `output` → `expected_output`.
+
 ## [0.3.0] - 2026-12-19
 
 ### Added
