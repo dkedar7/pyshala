@@ -6,9 +6,10 @@ port**. That makes it easy to put behind HTTPS or a cloud load balancer.
 ## Run it
 
 ```bash
-docker build -t pyshala https://github.com/dkedar7/pyshala.git
-docker run -p 8080:8080 -v "$PWD/my-course:/lessons:ro" pyshala
+docker run -p 8080:8080 -v "$PWD/my-course:/lessons:ro" ghcr.io/dkedar7/pyshala
 ```
+
+(Or build it yourself: `docker build -t pyshala https://github.com/dkedar7/pyshala.git`.)
 
 Open <http://localhost:8080>. Without a mounted course, the sample course is
 served.
@@ -20,7 +21,7 @@ it:
 
 ```bash
 docker run -p 8080:8080 -v "$PWD/my-course:/lessons:ro" \
-  -e PUBLIC_URL=http://192.168.1.20:8080 pyshala
+  -e PUBLIC_URL=http://192.168.1.20:8080 ghcr.io/dkedar7/pyshala
 ```
 
 Behind HTTPS, use the public URL, e.g. `-e PUBLIC_URL=https://python.example.edu`.
@@ -30,7 +31,7 @@ Behind HTTPS, use the public URL, e.g. `-e PUBLIC_URL=https://python.example.edu
 Anything after the image name is passed to `pyshala`:
 
 ```bash
-docker run -p 8080:8080 -v "$PWD/my-course:/lessons:ro" pyshala --max-execution-time 5
+docker run -p 8080:8080 -v "$PWD/my-course:/lessons:ro" ghcr.io/dkedar7/pyshala --max-execution-time 5
 ```
 
 | Environment variable | Default | Meaning |
@@ -44,7 +45,7 @@ docker run -p 8080:8080 -v "$PWD/my-course:/lessons:ro" pyshala --max-execution-
 ```yaml title="docker-compose.yml"
 services:
   pyshala:
-    build: https://github.com/dkedar7/pyshala.git
+    image: ghcr.io/dkedar7/pyshala
     ports:
       - "8080:8080"
     volumes:

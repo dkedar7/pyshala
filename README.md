@@ -79,7 +79,7 @@ test_cases:
 ```bash
 pyshala my-course --api-url http://<your-ip>:8000     # same network
 docker run -p 8080:8080 -v "$PWD/my-course:/lessons:ro" \
-  -e PUBLIC_URL=https://python.example.edu pyshala   # a server
+  -e PUBLIC_URL=https://python.example.edu ghcr.io/dkedar7/pyshala   # a server
 ```
 
 See [Docker](https://dkedar7.github.io/pyshala/deployment/docker/) and

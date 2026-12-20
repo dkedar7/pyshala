@@ -15,10 +15,6 @@ FROM ghcr.io/dkedar7/pyshala:latest
 COPY --chown=pyshala lessons/ /lessons/
 ```
 
-!!! note "Until the image is published"
-    Build the base image yourself: `docker build -t pyshala
-    https://github.com/dkedar7/pyshala.git`, then use `FROM pyshala`.
-
 Then, whatever the host:
 
 - **Memory:** at least 2 GB.
