@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The code-lesson example in `llms.txt` (the reference for AI assistants that
+  write lessons) had a solution that failed its own stdin test. It now shows a
+  `check` + `expected_output` test that passes.
+
+### Added
+- Every lesson YAML example in the README, LESSONS.md and the docs is now
+  tested: it must validate without errors, and its solution must pass its tests.
+
 ## [0.3.1] - 2026-12-20
 
 ### Fixed
