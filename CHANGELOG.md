@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-22
+
 ### Fixed
 - Pointing `pyshala` at a lesson file, `config.yaml` or a module folder now
   says which course folder to pass instead, rather than "not a directory" or a
