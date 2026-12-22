@@ -388,9 +388,16 @@ def validate_course(lessons_path: str | Path) -> list[Issue]:
             else:
                 unreadable += 1
     if lesson_count == 0 and unreadable == 0:
-        issues.append(Issue(
-            str(root),
-            "No lessons found. Expected lessons/<module>/<lesson>.yaml "
-            "(run `pyshala new <folder>` for a working example).",
-        ))
+        if stray or (root / "module.yaml").is_file():
+            issues.append(Issue(
+                str(root),
+                "This looks like a module folder, not a course. Pass the folder "
+                f"that contains it: `pyshala validate {root.resolve().parent}`.",
+            ))
+        else:
+            issues.append(Issue(
+                str(root),
+                "No lessons found. Expected lessons/<module>/<lesson>.yaml "
+                "(run `pyshala new <folder>` for a working example).",
+            ))
     return issues

@@ -211,6 +211,12 @@ def test_empty_course_explains_layout(tmp_path):
 
 
 
+def test_validating_a_module_folder_points_to_the_course(tmp_path):
+    root = course(tmp_path, "title: x\ninstructions: x\n")
+    joined = "\n".join(messages(validate_course(root / "mod")))
+    assert "looks like a module folder" in joined
+    assert f"pyshala validate {root.resolve()}" in joined
+
 def test_unreadable_lesson_is_not_reported_as_no_lessons(tmp_path):
     root = course(tmp_path, "title: x\ninstructions: a: b\n")
     joined = "\n".join(messages(validate_course(root)))

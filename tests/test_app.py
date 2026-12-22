@@ -163,6 +163,29 @@ class TestZeroConfig:
             PyShala(lessons_path=str(f))
 
 
+    def test_lesson_file_points_to_course_folder(self, tmp_path):
+        course = tmp_path / "course"
+        (course / "mod").mkdir(parents=True)
+        (course / "config.yaml").write_text("title: C")
+        lesson = course / "mod" / "01.yaml"
+        lesson.write_text("title: x")
+        with pytest.raises(ValueError, match="not a directory") as e:
+            PyShala(lessons_path=str(lesson))
+        assert f"pyshala {course.resolve()}" in str(e.value)
+        with pytest.raises(ValueError) as e:
+            PyShala(lessons_path=str(course / "config.yaml"))
+        assert f"pyshala {course.resolve()}" in str(e.value)
+
+    def test_module_folder_points_to_course_folder(self, tmp_path):
+        mod = tmp_path / "course" / "mod"
+        mod.mkdir(parents=True)
+        (mod / "01.yaml").write_text("title: x")
+        with pytest.raises(ValueError, match="looks like a module folder") as e:
+            PyShala(lessons_path=str(mod))
+        assert f"pyshala {mod.parent.resolve()}" in str(e.value)
+        # A real course (lessons inside module folders) is accepted.
+        PyShala(lessons_path=str(mod.parent))
+
 class TestWorkspace:
     """Regression tests: Reflex must run from a dir that has rxconfig.py."""
 

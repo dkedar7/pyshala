@@ -24,6 +24,20 @@ def pyshala_home() -> Path:
     return Path(os.getenv("PYSHALA_HOME") or Path.home() / ".pyshala")
 
 
+
+def _looks_like_module_folder(path: Path) -> bool:
+    """True if lesson files sit directly in ``path`` and no module folders do."""
+    lessons = [
+        f for f in path.glob("*.yaml") if f.name not in ("config.yaml", "module.yaml")
+    ]
+    if not lessons and not (path / "module.yaml").is_file():
+        return False
+    has_modules = any(
+        d.is_dir() and not d.name.startswith(".") and any(d.glob("*.yaml"))
+        for d in path.iterdir()
+    )
+    return not has_modules
+
 class PyShala:
     """PyShala application for running interactive Python lessons.
 
@@ -97,9 +111,23 @@ class PyShala:
                 "`pyshala ./my_lessons`, or run `pyshala` with no path to "
                 "start the bundled sample course."
             )
-        if not Path(self.lessons_path).is_dir():
+        path = Path(self.lessons_path)
+        if not path.is_dir():
+            course = path.parent if path.name == "config.yaml" else path.parent.parent
+            if path.suffix in (".yaml", ".yml") and path.name != "config.yaml" and (
+                path.parent / "config.yaml"
+            ).is_file():
+                course = path.parent
             raise ValueError(
-                f"Lessons path is not a directory: {self.lessons_path}"
+                f"Lessons path is a file, not a directory: {self.lessons_path}\n"
+                f"Pass the course folder instead: `pyshala {course}`"
+            )
+        if _looks_like_module_folder(path):
+            raise ValueError(
+                f"{path} looks like a module folder (lesson files directly "
+                "inside it), not a course.\n"
+                f"Pass the course folder that contains it: `pyshala {path.parent}`\n"
+                "A course is laid out as <course>/<module>/<lesson>.yaml."
             )
 
     def _setup_environment(self) -> dict:

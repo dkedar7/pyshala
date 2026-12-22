@@ -15,6 +15,32 @@ from typing import Optional
 from .app import PyShala
 
 SUBCOMMANDS = ("new", "validate")
+# Words people try first, mapped to what PyShala calls them.
+COMMAND_ALIASES = {
+    "init": "new", "create": "new", "start": None, "serve": None, "run": None,
+    "check": "validate", "lint": "validate", "test": "validate",
+}
+
+
+def _mistyped_command(word: str) -> Optional[str]:
+    """Explain a first argument that looks like a command rather than a path."""
+    import difflib
+
+    if word.startswith("-") or Path(word).exists() or any(c in word for c in "/\\."):
+        return None
+    if word.lower() in COMMAND_ALIASES:
+        target = COMMAND_ALIASES[word.lower()]
+    else:
+        close = difflib.get_close_matches(word.lower(), SUBCOMMANDS, n=1, cutoff=0.6)
+        if not close:
+            return None
+        target = close[0]
+    if target is None:
+        return (
+            f"'{word}' is not a command. To start a course, pass its folder: "
+            "`pyshala ./my-course` (or `pyshala` alone for the sample course)."
+        )
+    return f"'{word}' is not a command. Did you mean `pyshala {target}`?"
 
 
 def _print_issues(issues, stream=sys.stderr) -> None:
@@ -159,6 +185,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     if argv and argv[0] in SUBCOMMANDS:
         command = {"new": cmd_new, "validate": cmd_validate}[argv[0]]
         return command(argv[1:])
+    if argv:
+        hint = _mistyped_command(argv[0])
+        if hint:
+            print(f"Error: {hint}", file=sys.stderr)
+            print("Commands: new, validate. Run `pyshala --help` for options.", file=sys.stderr)
+            return 2
 
     parser = argparse.ArgumentParser(
         prog="pyshala",
