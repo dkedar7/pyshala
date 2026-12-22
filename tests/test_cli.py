@@ -38,6 +38,26 @@ class TestCLI:
         assert "Error" in captured.err
         assert "does not exist" in captured.err
 
+    @pytest.mark.parametrize(("word", "hint"), [
+        ("nwe", "pyshala new"),
+        ("valdate", "pyshala validate"),
+        ("init", "pyshala new"),
+        ("check", "pyshala validate"),
+        ("serve", "To start a course"),
+    ])
+    def test_mistyped_command_gets_a_hint(self, word, hint, capsys, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        assert main([word, "my-course"]) == 2
+        err = capsys.readouterr().err
+        assert hint in err and "is not a command" in err
+
+    def test_folder_named_like_a_command_still_runs(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        (tmp_path / "check").mkdir()
+        from pyshala.cli import _mistyped_command
+        assert _mistyped_command("check") is None
+        assert _mistyped_command("./nwe") is None
+
     def test_run_with_valid_path(self, tmp_path):
         lessons_dir = tmp_path / "lessons"
         lessons_dir.mkdir()

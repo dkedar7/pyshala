@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Pointing `pyshala` at a lesson file, `config.yaml` or a module folder now
+  says which course folder to pass instead, rather than "not a directory" or a
+  stack of "not shown" warnings. `pyshala validate` gives the same hint.
+- A mistyped command (`pyshala nwe`, `pyshala serve`, `pyshala init`) now
+  suggests the right one instead of printing the usage text or a missing path.
 - The code-lesson example in `llms.txt` (the reference for AI assistants that
   write lessons) had a solution that failed its own stdin test. It now shows a
   `check` + `expected_output` test that passes.
