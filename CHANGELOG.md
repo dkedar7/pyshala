@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A busy port no longer fails deep inside Reflex's startup log. If the default
+  port (3000 or 8000) is taken, PyShala uses the next free one and prints it.
+  If you chose the port with `--port`/`--backend-port` (or the backend port is
+  part of `--api-url`), PyShala stops at once with a clear message and a free
+  port to try. Using the same port for both is refused.
+
 ## [0.3.2] - 2026-12-22
 
 ### Fixed

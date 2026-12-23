@@ -299,3 +299,70 @@ class TestRunExitCode:
                     if top not in _sys.stdlib_module_names and top != "pyshala":
                         third_party.add(top)
         assert third_party <= provided, third_party - provided
+
+
+class TestPorts:
+    """A busy port must give a clear message before the slow startup begins."""
+
+    @staticmethod
+    def _listen():
+        import socket
+
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        return sock, sock.getsockname()[1]
+
+    @staticmethod
+    def _app(tmp_path, **kwargs):
+        lessons = tmp_path / "lessons"
+        lessons.mkdir(exist_ok=True)
+        return PyShala(lessons_path=str(lessons), host="127.0.0.1", **kwargs)
+
+    def test_busy_explicit_port_fails_with_a_suggestion(self, tmp_path):
+        sock, port = self._listen()
+        with sock:
+            app = self._app(tmp_path, port=port, backend_port=port + 1000 if port < 60000 else port - 1000)
+            with pytest.raises(RuntimeError, match=f"Frontend port {port} is already in use") as e:
+                app._choose_ports()
+            assert "--port " in str(e.value)
+
+    def test_busy_default_port_moves_to_a_free_one(self, tmp_path, monkeypatch, capsys):
+        import pyshala.app as app_module
+
+        sock, port = self._listen()
+        with sock:
+            monkeypatch.setattr(app_module, "DEFAULT_PORT", port)
+            app = self._app(tmp_path)
+            app._choose_ports()
+            assert app.port != port and not app_module.port_in_use("127.0.0.1", app.port)
+            assert f"Port {port} is busy" in capsys.readouterr().out
+
+    def test_backend_port_named_in_api_url_is_not_moved(self, tmp_path, monkeypatch):
+        import pyshala.app as app_module
+
+        sock, port = self._listen()
+        with sock:
+            monkeypatch.setattr(app_module, "DEFAULT_BACKEND_PORT", port)
+            app = self._app(tmp_path, api_url=f"http://10.0.0.5:{port}")
+            with pytest.raises(RuntimeError, match=f"Backend port {port} is already in use"):
+                app._choose_ports()
+
+    def test_same_port_for_both_is_refused(self, tmp_path):
+        app = self._app(tmp_path, port=5005, backend_port=5005)
+        with pytest.raises(RuntimeError, match="can't share port 5005"):
+            app._choose_ports()
+
+    def test_run_checks_ports_before_starting_reflex(self, tmp_path):
+        from unittest.mock import patch
+
+        sock, port = self._listen()
+        with sock:
+            app = self._app(tmp_path, port=port, backend_port=port - 1 if port > 2000 else port + 1)
+            with patch("pyshala.app.subprocess.run") as run, pytest.raises(RuntimeError):
+                app.run()
+            run.assert_not_called()
+
+    def test_defaults_are_unchanged(self, tmp_path):
+        app = self._app(tmp_path)
+        assert (app.port, app.backend_port) == (3000, 8000)

@@ -13,8 +13,8 @@ sample course is served.
 
 | Option | Default | Description |
 |---|---|---|
-| `--port`, `-p` | `3000` | Web interface port |
-| `--backend-port` | `8000` | Backend API port |
+| `--port`, `-p` | `3000` | Web interface port. If 3000 is busy and you didn't pass `--port`, the next free port is used and printed |
+| `--backend-port` | `8000` | Backend API port. Moves to a free port the same way, unless you pass it or `--api-url` |
 | `--host` | `0.0.0.0` | Address the backend binds to |
 | `--api-url` | `http://localhost:BACKEND_PORT` | Address browsers use to reach the backend. Set it when students connect from other machines, e.g. `http://192.168.1.20:8000` |
 | `--max-execution-time` | `10.0` | Seconds per run (a lesson's `timeout:` overrides it) |
