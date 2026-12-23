@@ -52,6 +52,11 @@ def port_in_use(host: str, port: int) -> bool:
         if probe.connect_ex(("127.0.0.1", port)) == 0:
             return True
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        if os.name != "nt":
+            # Servers set SO_REUSEADDR, so a port left in TIME_WAIT by a server
+            # that just stopped is free to them; probe the same way. (On
+            # Windows this option would let us bind a port in active use.)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind((host if host not in ("", "localhost") else "127.0.0.1", port))
         except OSError:
