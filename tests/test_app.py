@@ -366,3 +366,22 @@ class TestPorts:
     def test_defaults_are_unchanged(self, tmp_path):
         app = self._app(tmp_path)
         assert (app.port, app.backend_port) == (3000, 8000)
+
+    def test_port_left_in_time_wait_counts_as_free(self):
+        """Regression: restarting right after a stop must reuse the same port."""
+        import socket
+
+        import pyshala.app as app_module
+
+        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+        port = server.getsockname()[1]
+        client = socket.create_connection(("127.0.0.1", port))
+        conn, _ = server.accept()
+        conn.close()  # the server side closes first, so it enters TIME_WAIT
+        client.close()
+        server.close()
+        assert not app_module.port_in_use("127.0.0.1", port)
+        assert not app_module.port_in_use("0.0.0.0", port)
