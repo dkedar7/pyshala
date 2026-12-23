@@ -38,6 +38,26 @@ def _looks_like_module_folder(path: Path) -> bool:
     )
     return not has_modules
 
+
+DEFAULT_PORT = 3000
+DEFAULT_BACKEND_PORT = 8000
+
+
+def port_in_use(host: str, port: int) -> bool:
+    """True if something is listening on ``port`` or it can't be bound on ``host``."""
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(0.3)
+        if probe.connect_ex(("127.0.0.1", port)) == 0:
+            return True
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        try:
+            sock.bind((host if host not in ("", "localhost") else "127.0.0.1", port))
+        except OSError:
+            return True
+    return False
+
 class PyShala:
     """PyShala application for running interactive Python lessons.
 
@@ -54,8 +74,8 @@ class PyShala:
         self,
         lessons_path: Optional[str] = None,
         host: str = "0.0.0.0",
-        port: int = 3000,
-        backend_port: int = 8000,
+        port: Optional[int] = None,
+        backend_port: Optional[int] = None,
         max_execution_time: float = 10.0,
         python_path: Optional[str] = None,
         loglevel: str = "info",
@@ -70,8 +90,10 @@ class PyShala:
                 Defaults to ``./lessons`` if it exists, otherwise the sample
                 course bundled with PyShala.
             host: Host address to bind the frontend server.
-            port: Port for the frontend server.
-            backend_port: Port for the backend API server.
+            port: Port for the frontend server (default 3000; if that is
+                busy and no port was given, the next free one is used).
+            backend_port: Port for the backend API server (default 8000, moved
+                the same way unless ``api_url`` is set).
             max_execution_time: Maximum time in seconds for code execution.
             python_path: Path to Python interpreter for code execution.
                         Defaults to the current Python interpreter.
@@ -94,8 +116,10 @@ class PyShala:
 
         self.lessons_path = str(Path(lessons_path).resolve())
         self.host = host
-        self.port = port
-        self.backend_port = backend_port
+        self.port = port or DEFAULT_PORT
+        self.backend_port = backend_port or DEFAULT_BACKEND_PORT
+        self._port_given = port is not None
+        self._backend_port_given = backend_port is not None
         self.max_execution_time = max_execution_time
         self.python_path = python_path or sys.executable
         self.loglevel = loglevel
@@ -182,6 +206,51 @@ class PyShala:
             )
         return workspace
 
+    def _choose_ports(self) -> None:
+        """Fail early, and clearly, if a port is taken.
+
+        A default port that is busy moves to the next free one. A port the
+        caller chose is never moved; neither is the backend port when an
+        ``api_url`` (which names that port) was given.
+        """
+        if self.port == self.backend_port:
+            raise RuntimeError(
+                f"The frontend and backend can't share port {self.port}. "
+                "Pick different values for --port and --backend-port."
+            )
+        taken = {self.backend_port}
+        self.port = self._free_port(
+            "Frontend", self.port, "--port", movable=not self._port_given, avoid=taken
+        )
+        self.backend_port = self._free_port(
+            "Backend",
+            self.backend_port,
+            "--backend-port",
+            movable=not self._backend_port_given and not self.api_url,
+            avoid={self.port},
+        )
+
+    def _free_port(
+        self, name: str, port: int, flag: str, movable: bool, avoid: set
+    ) -> int:
+        if not port_in_use(self.host, port):
+            return port
+        if movable:
+            for candidate in range(port + 1, port + 100):
+                if candidate not in avoid and not port_in_use(self.host, candidate):
+                    print(f"Port {port} is busy, so the {name.lower()} uses {candidate}.")
+                    return candidate
+        suggestion = next(
+            (c for c in range(port + 1, port + 100)
+             if c not in avoid and not port_in_use(self.host, c)),
+            None,
+        )
+        hint = f" or pick a free one: {flag} {suggestion}" if suggestion else ""
+        raise RuntimeError(
+            f"{name} port {port} is already in use (another PyShala, or another "
+            f"program). Stop that program{hint}."
+        )
+
     def run(self, env: Optional[str] = None) -> int:
         """Run the PyShala application.
 
@@ -195,6 +264,7 @@ class PyShala:
             The Reflex server's exit code (non-zero if it failed to start).
         """
         self._env_mode = env or "dev"
+        self._choose_ports()
         env_vars = self._setup_environment()
         workspace = self._prepare_workspace()
 

@@ -234,15 +234,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument(
         "--port", "-p",
         type=int,
-        default=3000,
-        help="Frontend port (default: 3000)",
+        default=None,
+        help="Frontend port (default: 3000, or the next free one if it's busy)",
     )
 
     parser.add_argument(
         "--backend-port",
         type=int,
-        default=8000,
-        help="Backend API port (default: 8000)",
+        default=None,
+        help="Backend API port (default: 8000, or the next free one if it's busy)",
     )
 
     parser.add_argument(
