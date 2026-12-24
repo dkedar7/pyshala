@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Python 3.14 and 3.15 are tested in CI and listed as supported. The locked
+  dependencies were updated so every native package has wheels for 3.15
+  (watchfiles, pydantic-core, markupsafe, pyyaml).
+
 ## [0.3.3] - 2026-12-23
 
 ### Fixed
