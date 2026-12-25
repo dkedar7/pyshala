@@ -13,7 +13,7 @@ Every submission runs in a fresh Python subprocess with:
 | Memory limit | 1024 MB | `MAX_MEMORY_MB` (`0` disables) |
 | Output cap per stream | 1 MB | `MAX_OUTPUT_BYTES` |
 | Concurrent submissions (the rest queue) | CPU count | `MAX_CONCURRENT_RUNS` |
-| Processes student code can start (stops fork bombs; Windows, and Linux for non-root users) | 64 | `MAX_PROCESSES` (`0` disables) |
+| Processes student code can start (stops fork bombs) | 64 on Windows; on Linux use `docker run --pids-limit 512` (set in `docker-compose.yml`) | `MAX_PROCESSES` (`0` disables) |
 | Largest file it can write (Linux/macOS) | 64 MB | — |
 | Environment | Scrubbed: no server variables or secrets, `HOME`/`TMP` point to a throwaway directory | — |
 

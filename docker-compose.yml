@@ -11,4 +11,7 @@ services:
       PUBLIC_URL: http://localhost:8080
     # Any `pyshala` option can follow, e.g. a shorter time limit:
     # command: ["--max-execution-time", "5"]
+    # Caps processes in the container, so a fork bomb in student code can't
+    # take down the host.
+    pids_limit: 512
     restart: unless-stopped

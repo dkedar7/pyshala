@@ -176,7 +176,7 @@ jobs:
 
       - name: Serve the starter course from the image
         run: |
-          docker run -d --name pyshala -p 8080:8080 \
+          docker run -d --name pyshala -p 8080:8080 --pids-limit 512 \
             -v "$PWD/pyshala/templates/starter:/lessons:ro" pyshala:test
           for i in $(seq 1 120); do
             if curl -sf http://localhost:8080/ping > /dev/null && curl -sf http://localhost:8080/ > /dev/null; then

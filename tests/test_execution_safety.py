@@ -105,8 +105,8 @@ print('started', started)
 
 
 @pytest.mark.skipif(
-    sys.platform == "darwin" or (hasattr(os, "getuid") and os.getuid() == 0),
-    reason="process limit is enforced on Windows and on Linux for non-root users",
+    os.name != "nt",
+    reason="enforced by the Windows Job Object; on Linux the container's pids limit does it",
 )
 async def test_process_limit_stops_fork_bombs():
     """Regression: student code could start processes without limit."""
