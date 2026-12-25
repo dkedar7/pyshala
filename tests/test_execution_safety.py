@@ -88,3 +88,52 @@ def test_hidden_tests_not_in_client_state():
         if "expected" in name or name.endswith("_test_cases") or "solution" in name
     ]
     assert leaky == []
+
+
+SPAWN_MANY = """
+import subprocess, sys
+started = 0
+children = []
+for _ in range(30):
+    try:
+        children.append(subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(3)']))
+        started += 1
+    except OSError:
+        break
+print('started', started)
+"""
+
+
+@pytest.mark.skipif(
+    sys.platform == "darwin" or (hasattr(os, "getuid") and os.getuid() == 0),
+    reason="process limit is enforced on Windows and on Linux for non-root users",
+)
+async def test_process_limit_stops_fork_bombs():
+    """Regression: student code could start processes without limit."""
+    executor = LocalExecutor(timeout=20, max_processes=5)
+    result = await executor.execute(SPAWN_MANY)
+    started = int(result.stdout.split()[-1])
+    assert 1 <= started <= 5, result.stdout + result.stderr
+
+
+async def test_process_limit_allows_a_few_children():
+    executor = LocalExecutor(timeout=20)
+    result = await executor.execute(
+        "import subprocess, sys\n"
+        "print(subprocess.run([sys.executable, '-c', 'print(42)'], "
+        "capture_output=True, text=True).stdout.strip())"
+    )
+    assert result.is_success, result.stderr
+    assert result.stdout.strip() == "42"
+
+
+def test_process_limit_setting(monkeypatch):
+    monkeypatch.setenv("MAX_PROCESSES", "7")
+    assert LocalExecutor().max_processes == 7
+    assert LocalExecutor(max_processes=0).max_processes == 0
+
+
+async def test_numeric_thread_pools_default_to_one_thread():
+    executor = LocalExecutor(timeout=10)
+    result = await executor.execute("import os; print(os.environ['OPENBLAS_NUM_THREADS'], os.environ['OMP_NUM_THREADS'])")
+    assert result.stdout.split() == ["1", "1"], result.stderr
