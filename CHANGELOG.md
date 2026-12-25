@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Student code can no longer start unlimited processes. A fork bomb used to run
+  until the time limit, and could exhaust the host first. Now a submission may
+  start at most 64 extra processes (`MAX_PROCESSES`, `0` disables). This is
+  enforced through the Windows Job Object and, on Linux, `RLIMIT_NPROC` for
+  non-root users. The README already promised "process limits".
+- Numeric libraries (OpenBLAS, MKL, OpenMP, numexpr) in student code default to
+  one thread, so `import numpy` doesn't start a thread per CPU on a shared
+  server.
+
 ## [0.3.4] - 2026-12-24
 
 ### Added

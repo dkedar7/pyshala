@@ -20,6 +20,8 @@ DEFAULT_MAX_OUTPUT_BYTES = 1_000_000
 # Default memory cap for student code (MB). Generous enough for numpy/pandas
 # imports, small enough that one submission cannot take the server down.
 DEFAULT_MAX_MEMORY_MB = 1024
+# Extra processes student code may start (the run itself not counted).
+DEFAULT_MAX_PROCESSES = 64
 
 # Largest file student code may write (bytes, POSIX only).
 _MAX_FILE_BYTES = 64 * 1024 * 1024
@@ -114,6 +116,30 @@ def _decode(data: bytes) -> str:
     return data.decode("utf-8", errors="replace").replace("\r\n", "\n")
 
 
+def _user_task_count(uid: int) -> Optional[int]:
+    """Processes plus threads owned by ``uid`` (Linux), or None if unknown."""
+    proc = "/proc"
+    if not os.path.isdir(os.path.join(proc, "self", "task")):
+        return None
+    total = 0
+    for entry in os.listdir(proc):
+        if not entry.isdigit():
+            continue
+        try:
+            with open(os.path.join(proc, entry, "status"), encoding="ascii", errors="replace") as f:
+                owner, threads = None, 1
+                for line in f:
+                    if line.startswith("Uid:"):
+                        owner = int(line.split()[1])
+                    elif line.startswith("Threads:"):
+                        threads = int(line.split()[1])
+        except (OSError, ValueError, IndexError):
+            continue
+        if owner == uid:
+            total += threads
+    return total
+
+
 async def _wait_exit(process: asyncio.subprocess.Process) -> None:
     """Wait until the direct child exits.
 
@@ -159,7 +185,7 @@ class _WindowsJob:
 
     @classmethod
     def create(
-        cls, pid: int, memory_limit_bytes: int = 0
+        cls, pid: int, memory_limit_bytes: int = 0, process_limit: int = 0
     ) -> Optional["_WindowsJob"]:
         if os.name != "nt":
             return None
@@ -220,6 +246,9 @@ class _WindowsJob:
             if memory_limit_bytes > 0:
                 flags |= 0x0200  # JOB_OBJECT_LIMIT_JOB_MEMORY
                 info.JobMemoryLimit = memory_limit_bytes
+            if process_limit > 0:
+                flags |= 0x0008  # JOB_OBJECT_LIMIT_ACTIVE_PROCESS
+                info.BasicLimitInformation.ActiveProcessLimit = process_limit
             info.BasicLimitInformation.LimitFlags = flags
             ok = k32.SetInformationJobObject(
                 job, 9, ctypes.byref(info), ctypes.sizeof(info)
@@ -290,6 +319,7 @@ class LocalExecutor:
         max_output_bytes: Optional[int] = None,
         max_memory_mb: Optional[int] = None,
         max_concurrent: Optional[int] = None,
+        max_processes: Optional[int] = None,
     ):
         """Initialize the local executor.
 
@@ -304,6 +334,9 @@ class LocalExecutor:
                 Defaults to ``MAX_MEMORY_MB`` or 1024.
             max_concurrent: Most submissions run at once; the rest wait.
                 Defaults to ``MAX_CONCURRENT_RUNS`` or the CPU count.
+            max_processes: Most extra processes student code may start, which
+                stops fork bombs; 0 disables it. Defaults to ``MAX_PROCESSES``
+                or 64. Enforced on Windows and Linux (not for root).
         """
         self.timeout = float(os.getenv("MAX_EXECUTION_TIME", str(timeout)))
         self.python_path = (
@@ -324,6 +357,11 @@ class LocalExecutor:
                 os.getenv("MAX_CONCURRENT_RUNS", str(os.cpu_count() or 2))
             )
         self.max_concurrent = max(1, max_concurrent)
+        if max_processes is None:
+            max_processes = int(
+                os.getenv("MAX_PROCESSES", str(DEFAULT_MAX_PROCESSES))
+            )
+        self.max_processes = max(0, max_processes)
         self._semaphore: Optional[asyncio.Semaphore] = None
         self._semaphore_loop: Optional[asyncio.AbstractEventLoop] = None
 
@@ -351,6 +389,13 @@ class LocalExecutor:
                 "MPLBACKEND": "Agg",
             }
         )
+        # Numeric libraries otherwise start a thread per CPU on import, which
+        # oversubscribes a shared grader and can hit the process limit.
+        for name in (
+            "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+            "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS",
+        ):
+            env[name] = os.environ.get(name, "1")
         return env
 
     def _posix_limits(self):
@@ -358,6 +403,13 @@ class LocalExecutor:
         if os.name == "nt":
             return None
         memory_bytes = self.max_memory_mb * 1024 * 1024
+        # RLIMIT_NPROC counts every process and thread of the user, the
+        # server's included, so allow the current count plus the budget.
+        nproc = 0
+        if self.max_processes > 0 and hasattr(os, "getuid") and os.getuid() != 0:
+            current = _user_task_count(os.getuid())
+            if current is not None:
+                nproc = current + self.max_processes
 
         def apply_limits() -> None:  # runs in the child before exec
             import resource
@@ -375,6 +427,8 @@ class LocalExecutor:
                 cap(resource.RLIMIT_AS, memory_bytes)
             cap(resource.RLIMIT_FSIZE, _MAX_FILE_BYTES)
             cap(resource.RLIMIT_CORE, 0)
+            if nproc:
+                cap(resource.RLIMIT_NPROC, nproc)
 
         return apply_limits
 
@@ -467,7 +521,10 @@ class LocalExecutor:
             **group_kwargs,
         )
         job = _WindowsJob.create(
-            process.pid, memory_limit_bytes=self.max_memory_mb * 1024 * 1024
+            process.pid,
+            memory_limit_bytes=self.max_memory_mb * 1024 * 1024,
+            # The job also holds the run itself.
+            process_limit=self.max_processes + 1 if self.max_processes > 0 else 0,
         )
 
         overflow = asyncio.Event()
