@@ -6,8 +6,12 @@ port**. That makes it easy to put behind HTTPS or a cloud load balancer.
 ## Run it
 
 ```bash
-docker run -p 8080:8080 -v "$PWD/my-course:/lessons:ro" ghcr.io/dkedar7/pyshala
+docker run -p 8080:8080 --pids-limit 512 -v "$PWD/my-course:/lessons:ro" ghcr.io/dkedar7/pyshala
 ```
+
+`--pids-limit` caps the processes in the container, so a fork bomb in student
+code can't take down the host. Keep it on any server students use;
+`docker-compose.yml` sets it too.
 
 (Or build it yourself: `docker build -t pyshala https://github.com/dkedar7/pyshala.git`.)
 
@@ -20,7 +24,7 @@ Browsers need to know the address they reach the app at. Set `PUBLIC_URL` to
 it:
 
 ```bash
-docker run -p 8080:8080 -v "$PWD/my-course:/lessons:ro" \
+docker run -p 8080:8080 --pids-limit 512 -v "$PWD/my-course:/lessons:ro" \
   -e PUBLIC_URL=http://192.168.1.20:8080 ghcr.io/dkedar7/pyshala
 ```
 

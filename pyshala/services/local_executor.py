@@ -116,29 +116,6 @@ def _decode(data: bytes) -> str:
     return data.decode("utf-8", errors="replace").replace("\r\n", "\n")
 
 
-def _user_task_count(uid: int) -> Optional[int]:
-    """Processes plus threads owned by ``uid`` (Linux), or None if unknown."""
-    proc = "/proc"
-    if not os.path.isdir(os.path.join(proc, "self", "task")):
-        return None
-    total = 0
-    for entry in os.listdir(proc):
-        if not entry.isdigit():
-            continue
-        try:
-            with open(os.path.join(proc, entry, "status"), encoding="ascii", errors="replace") as f:
-                owner, threads = None, 1
-                for line in f:
-                    if line.startswith("Uid:"):
-                        owner = int(line.split()[1])
-                    elif line.startswith("Threads:"):
-                        threads = int(line.split()[1])
-        except (OSError, ValueError, IndexError):
-            continue
-        if owner == uid:
-            total += threads
-    return total
-
 
 async def _wait_exit(process: asyncio.subprocess.Process) -> None:
     """Wait until the direct child exits.
@@ -336,7 +313,10 @@ class LocalExecutor:
                 Defaults to ``MAX_CONCURRENT_RUNS`` or the CPU count.
             max_processes: Most extra processes student code may start, which
                 stops fork bombs; 0 disables it. Defaults to ``MAX_PROCESSES``
-                or 64. Enforced on Windows and Linux (not for root).
+                or 64. Enforced on Windows (Job Object). On Linux, use the
+                container's limit instead (``docker run --pids-limit``):
+                RLIMIT_NPROC counts every process of the user machine-wide,
+                including ones PyShala can't see, so it can't be set safely.
         """
         self.timeout = float(os.getenv("MAX_EXECUTION_TIME", str(timeout)))
         self.python_path = (
@@ -403,13 +383,6 @@ class LocalExecutor:
         if os.name == "nt":
             return None
         memory_bytes = self.max_memory_mb * 1024 * 1024
-        # RLIMIT_NPROC counts every process and thread of the user, the
-        # server's included, so allow the current count plus the budget.
-        nproc = 0
-        if self.max_processes > 0 and hasattr(os, "getuid") and os.getuid() != 0:
-            current = _user_task_count(os.getuid())
-            if current is not None:
-                nproc = current + self.max_processes
 
         def apply_limits() -> None:  # runs in the child before exec
             import resource
@@ -427,8 +400,6 @@ class LocalExecutor:
                 cap(resource.RLIMIT_AS, memory_bytes)
             cap(resource.RLIMIT_FSIZE, _MAX_FILE_BYTES)
             cap(resource.RLIMIT_CORE, 0)
-            if nproc:
-                cap(resource.RLIMIT_NPROC, nproc)
 
         return apply_limits
 

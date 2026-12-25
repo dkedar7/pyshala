@@ -69,8 +69,8 @@ test_cases:
 
 **For hosting**
 - One command locally; one container for servers (single port, non-root)
-- Student code runs in a separate process with time, memory, output and
-  process limits, and hidden tests never reach the browser. See
+- Student code runs in a separate process with time, memory and output
+  limits (and a process cap on Windows, or via the container on Linux), and hidden tests never reach the browser. See
   [Security](https://dkedar7.github.io/pyshala/deployment/security/) for
   what that does and doesn't protect.
 
@@ -78,7 +78,7 @@ test_cases:
 
 ```bash
 pyshala my-course --api-url http://<your-ip>:8000     # same network
-docker run -p 8080:8080 -v "$PWD/my-course:/lessons:ro" \
+docker run -p 8080:8080 --pids-limit 512 -v "$PWD/my-course:/lessons:ro" \
   -e PUBLIC_URL=https://python.example.edu ghcr.io/dkedar7/pyshala   # a server
 ```
 
