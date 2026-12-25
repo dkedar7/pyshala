@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-25
+
 ### Security
 - A fork bomb in student code used to run until the time limit, and could
   exhaust the host first. On Windows, a submission may now start at most 64
