@@ -15,7 +15,7 @@ from typing import Any, Optional
 
 import yaml
 
-from ..models.lesson import MATCH_MODES
+from ..models.lesson import MATCH_MODES, normalize_question
 
 LESSON_KEYS = {
     "title", "description", "order", "type", "instructions",
@@ -251,15 +251,14 @@ def _validate_quiz_lesson(data: dict, c: _Collector) -> None:
             c.error("Each question must be a mapping (id:, type:, text:, ...).", loc)
             continue
         c.unknown_keys(q, QUESTION_KEYS, loc)
-        qid = str(q.get("id", ""))
-        if not qid:
-            c.error("Missing id.", f"{loc}.id")
-        elif qid in seen:
+        q = normalize_question(q, i)
+        qid = str(q["id"])
+        if qid in seen:
             c.error(f"Duplicate question id '{qid}'.", f"{loc}.id")
         seen.add(qid)
         if not q.get("text"):
             c.error("Missing text (the question itself).", f"{loc}.text")
-        qtype = q.get("type", "mcq")
+        qtype = q["type"]
         correct = q.get("correct")
         correct_list = correct if isinstance(correct, list) else ([] if correct is None else [correct])
         if not correct_list:
@@ -272,7 +271,10 @@ def _validate_quiz_lesson(data: dict, c: _Collector) -> None:
             ids = []
             for j, opt in enumerate(options):
                 if not isinstance(opt, dict) or "id" not in opt:
-                    c.error("Each option needs id: and text:.", f"{loc}.options[{j}]")
+                    c.error(
+                        "Each option is either plain text or a mapping with id: and text:.",
+                        f"{loc}.options[{j}]",
+                    )
                     continue
                 c.unknown_keys(opt, OPTION_KEYS, f"{loc}.options[{j}]")
                 ids.append(str(opt["id"]))
@@ -283,20 +285,23 @@ def _validate_quiz_lesson(data: dict, c: _Collector) -> None:
             if missing:
                 c.error(
                     f"correct refers to unknown option(s): {', '.join(missing)}. "
-                    f"Options are: {', '.join(ids)}.",
+                    f"Use an option's id ({', '.join(ids)}) or its exact text.",
                     f"{loc}.correct",
                 )
             if len(correct_list) > 1 and not q.get("multi_select"):
                 c.error(
-                    "Several correct options but multi_select is not true; "
-                    "students could never answer this.",
+                    "Several correct options but multi_select is false; "
+                    "students could never answer this. Remove multi_select: false.",
                     f"{loc}.multi_select",
                 )
         elif qtype == "text":
             if q.get("options"):
                 c.warn("options are ignored for text questions.", f"{loc}.options")
         else:
-            c.error(f"Question type must be 'mcq' or 'text', not {qtype!r}.", f"{loc}.type")
+            c.error(
+                f"Question type must be 'mcq' (multiple choice) or 'text', not {q.get('type')!r}.",
+                f"{loc}.type",
+            )
 
 
 def validate_module_data(data: Any, module_dir: Path, display: str) -> list[Issue]:

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A shorter way to write quizzes. Question `id`s default to `q1`, `q2`... by
+  position; options may be plain text (`options: ["5", "23"]`, ids `a`, `b`,
+  ...); `correct` may give an option's exact text instead of its id; a
+  question without `type` is `mcq` when it has options and `text` otherwise,
+  and `multiple_choice`, `choice` and `short_answer` are accepted as types;
+  `multi_select` turns on by itself when several options are correct.
+  Quizzes written in the full form are unchanged.
+
+### Fixed
+- Two quiz questions without ids both got the id `""`, so an answer to one
+  overwrote the other and the quiz was graded wrong. Each question now gets
+  its own id.
+
 ## [0.3.5] - 2026-12-25
 
 ### Security

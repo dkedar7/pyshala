@@ -27,7 +27,7 @@ Among other things, it checks for:
 - invalid `match` modes and regular expressions, and syntax errors in `check`
   code
 - quiz questions whose `correct` answer isn't an option, duplicate ids, and
-  several correct answers without `multi_select`
+  several correct answers with `multi_select: false`
 - unquoted numbers in `expected_output`
 
 ## Prove every lesson is solvable

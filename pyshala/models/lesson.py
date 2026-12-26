@@ -24,6 +24,73 @@ def _text_list(value: Any) -> list[str]:
 
 MATCH_MODES = ("exact", "contains", "regex")
 
+# Other names authors use for the two question types.
+QUESTION_TYPE_ALIASES = {
+    "multiple_choice": "mcq", "multiple-choice": "mcq", "multiplechoice": "mcq",
+    "choice": "mcq", "mc": "mcq", "select": "mcq",
+    "short_answer": "text", "short-answer": "text", "short": "text",
+    "free_text": "text", "free-text": "text", "input": "text",
+}
+
+
+def _option_id(index: int) -> str:
+    return chr(ord("a") + index) if index < 26 else f"o{index + 1}"
+
+
+def normalize_question(data: dict, index: int) -> dict:
+    """Fill in the parts of a quiz question an author may leave out.
+
+    - ``id`` defaults to ``q1``, ``q2``... by position.
+    - ``type`` accepts common aliases (``multiple_choice`` -> ``mcq``) and,
+      when absent, is ``mcq`` if the question has options, else ``text``.
+    - ``options`` may be plain strings; they get ids ``a``, ``b``, ``c``...
+    - ``correct`` may name an option by its text instead of its id.
+    - ``multi_select`` defaults to true when several options are correct.
+
+    Returns a new dict; questions written in the full form are unchanged.
+    """
+    q = dict(data)
+    if q.get("id") in (None, ""):
+        q["id"] = f"q{index + 1}"
+
+    options = q.get("options")
+    if isinstance(options, list):
+        q["options"] = [
+            {"id": _option_id(j), "text": _text(opt)}
+            if isinstance(opt, (str, int, float, bool)) else opt
+            for j, opt in enumerate(options)
+        ]
+
+    qtype = q.get("type")
+    if qtype in (None, ""):
+        q["type"] = "mcq" if q.get("options") else "text"
+    elif isinstance(qtype, str):
+        key = qtype.strip().lower()
+        q["type"] = QUESTION_TYPE_ALIASES.get(key, key)
+
+    if q["type"] == "mcq" and isinstance(q.get("options"), list):
+        opts = [o for o in q["options"] if isinstance(o, dict) and "id" in o]
+        ids = {_text(o["id"]) for o in opts}
+        by_text: dict[str, list[str]] = {}
+        for o in opts:
+            by_text.setdefault(_text(o.get("text")).strip(), []).append(_text(o["id"]))
+
+        def resolve(answer: Any) -> Any:
+            if answer is None or _text(answer) in ids:
+                return answer
+            match = by_text.get(_text(answer).strip(), [])
+            return match[0] if len(match) == 1 else answer
+
+        correct = q.get("correct")
+        if isinstance(correct, list):
+            q["correct"] = [resolve(a) for a in correct]
+        else:
+            q["correct"] = resolve(correct)
+
+        if "multi_select" not in q and isinstance(q["correct"], list) and len(q["correct"]) > 1:
+            q["multi_select"] = True
+    return q
+
 
 @dataclass
 class QuestionOption:
@@ -65,9 +132,15 @@ class Question:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Question":
-        """Create from dictionary."""
-        options = [QuestionOption.from_dict(opt) for opt in data.get("options", [])]
+    def from_dict(cls, data: dict, index: int = 0) -> "Question":
+        """Create from dictionary; ``index`` is the question's position."""
+        data = normalize_question(data, index)
+        raw_options = data.get("options")
+        options = [
+            QuestionOption.from_dict(opt)
+            for opt in (raw_options if isinstance(raw_options, list) else [])
+            if isinstance(opt, dict)
+        ]
         return cls(
             id=_text(data.get("id", "")),
             type=_text(data.get("type", "mcq")),
@@ -197,7 +270,7 @@ class Lesson:
             DataFile.from_dict(df) for df in data.get("data_files", [])
         ]
         questions = [
-            Question.from_dict(q) for q in data.get("questions", [])
+            Question.from_dict(q, i) for i, q in enumerate(data.get("questions", []))
         ]
 
         return cls(

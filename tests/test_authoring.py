@@ -187,14 +187,58 @@ def test_validation_catches_common_mistakes(tmp_path):
 def test_quiz_validation(tmp_path):
     root = course(tmp_path, (
         "type: quiz\ninstructions: x\nquestions:\n"
-        "  - id: q1\n    text: Pick\n    options:\n      - {id: a, text: A}\n      - {id: b, text: B}\n    correct: [a, b]\n"
+        "  - id: q1\n    text: Pick\n    multi_select: false\n    options:\n      - {id: a, text: A}\n      - {id: b, text: B}\n    correct: [a, b]\n"
         "  - id: q1\n    text: Again\n    options:\n      - {id: a, text: A}\n      - {id: b, text: B}\n    correct: z\n"
     ))
     joined = "\n".join(messages(validate_course(root)))
-    assert "multi_select is not true" in joined
+    assert "multi_select is false" in joined
     assert "Duplicate question id 'q1'" in joined
     assert "unknown option(s): z" in joined
 
+
+
+SHORT_QUIZ = """\
+type: quiz
+instructions: Answer both.
+questions:
+  - text: "What does print(2 + 3) show?"
+    type: multiple_choice
+    options: ["2 + 3", "5", 23]
+    correct: "5"
+  - text: Which are falsy?
+    options: ["0", "''", "'0'"]
+    correct: [a, "''"]
+  - text: Keyword that sends a value back?
+    correct: return
+"""
+
+
+def test_short_quiz_form_is_valid(tmp_path):
+    root = course(tmp_path, SHORT_QUIZ, "01_quiz.yaml")
+    assert [i for i in validate_course(root) if i.severity == "error"] == []
+
+
+def test_short_quiz_form_loads_with_filled_in_defaults(tmp_path):
+    root = course(tmp_path, SHORT_QUIZ, "01_quiz.yaml")
+    loader = LessonLoader(str(root))
+    loader.load_all()
+    q1, q2, q3 = loader.get_lesson("mod", "01_quiz").questions
+    # Distinct ids, so answers to different questions never collide.
+    assert [q.id for q in (q1, q2, q3)] == ["q1", "q2", "q3"]
+    assert q1.type == "mcq"
+    assert [(o.id, o.text) for o in q1.options] == [("a", "2 + 3"), ("b", "5"), ("c", "23")]
+    assert q1.correct == ["b"] and not q1.multi_select
+    assert q2.type == "mcq" and q2.correct == ["a", "b"] and q2.multi_select
+    assert q3.type == "text" and q3.options == [] and q3.correct == ["return"]
+
+
+def test_full_quiz_form_is_unchanged_by_defaults():
+    from pyshala.models.lesson import normalize_question
+
+    full = {"id": "x", "type": "mcq", "text": "T", "multi_select": False,
+            "options": [{"id": "a", "text": "b"}, {"id": "b", "text": "a"}], "correct": "a"}
+    # An option id wins over another option's text.
+    assert normalize_question(full, 4) == full
 
 def test_module_lists_missing_and_unlisted_files(tmp_path):
     root = course(tmp_path, "title: x\ninstructions: x\n")
