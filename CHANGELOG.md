@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
 ### Added
 - A shorter way to write quizzes. Question `id`s default to `q1`, `q2`... by
   position; options may be plain text (`options: ["5", "23"]`, ids `a`, `b`,
