@@ -412,12 +412,12 @@ Free-form text answers with case-insensitive matching:
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `id` | Yes | Unique identifier (e.g., "q1", "q2") |
-| `type` | Yes | Question type: `"mcq"` or `"text"` |
+| `id` | No | Unique identifier (default: "q1", "q2"... by position) |
+| `type` | No | `"mcq"` or `"text"` (default: `mcq` if the question has options, else `text`) |
 | `text` | Yes | The question text |
 | `options` | MCQ only | List of answer options |
-| `multi_select` | MCQ only | `true` for checkboxes, `false` for radio (default: false) |
-| `correct` | Yes | List of correct answer(s) |
+| `multi_select` | MCQ only | `true` for checkboxes, `false` for radio (default: true when several answers are correct) |
+| `correct` | Yes | Correct answer(s): option ids, or an option's exact text |
 
 ### Option Fields (for MCQ)
 
@@ -425,6 +425,9 @@ Free-form text answers with case-insensitive matching:
 |-------|----------|-------------|
 | `id` | Yes | Unique identifier (e.g., "a", "b", "c") |
 | `text` | Yes | The option text displayed to learner |
+
+An option can also be plain text, `options: ["5", "23"]`; it then gets the id
+`a`, `b`, `c`... by position.
 
 ### Answer Validation
 

@@ -229,9 +229,9 @@ class LessonLoader:
 
         # Parse questions for quiz lessons
         questions = []
-        for q_data in as_list(data.get("questions")):
+        for i, q_data in enumerate(as_list(data.get("questions"))):
             if isinstance(q_data, dict):
-                q = Question.from_dict(q_data)
+                q = Question.from_dict(q_data, i)
                 q.options = [o for o in q.options if o.id]
                 questions.append(q)
 

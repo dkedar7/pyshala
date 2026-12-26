@@ -50,10 +50,11 @@ Question and option text are Markdown, so `inline code` and **bold** work.
 
 ### Multiple choice
 
-`type: mcq` with `multi_select: true` and a list of correct ids. The answer
-is correct only if the student selects **exactly** those options.
-`pyshala validate` flags a question with several correct ids but no
-`multi_select: true`, which no student could answer.
+`type: mcq` with a list of correct ids. Several correct ids turn on
+`multi_select` (checkboxes) by themselves. The answer is correct only if the
+student selects **exactly** those options. `pyshala validate` flags several
+correct ids with an explicit `multi_select: false`, which no student could
+answer.
 
 ### Short text
 
@@ -65,16 +66,40 @@ case, leading and trailing spaces, and repeated spaces, so `"  Def "` matches
     correct: ["for loop", "for", "for-loop"]
 ```
 
+## Short form
+
+Ids, the type and option ids can be left out. This quiz is the same as one
+written in full:
+
+```yaml
+type: quiz
+title: "Quick check"
+instructions: "Answer both questions."
+questions:
+  - text: "What does `print(2 + 3)` show?"
+    options: ["2 + 3", "5", "23"]   # ids a, b, c
+    correct: "5"                    # an option's text, or its id: b
+  - text: "Which keyword sends a value back from a function?"
+    correct: return                 # no options, so a text question
+```
+
+- A question without `id` gets `q1`, `q2`... by its position. Give explicit
+  ids if you might reorder questions later.
+- Options may be plain text; they get the ids `a`, `b`, `c`...
+- `correct` may give an option's exact text instead of its id.
+- Without `type`, a question with options is `mcq` and one without is
+  `text`. `multiple_choice`, `choice` and `short_answer` are accepted too.
+
 ## Fields
 
 | Field | Required | Description |
 |---|---|---|
-| `id` | yes | Unique within the lesson |
-| `type` | no | `mcq` (default) or `text` |
+| `id` | no | Unique within the lesson. Default: `q1`, `q2`... by position |
+| `type` | no | `mcq` or `text`. Default: `mcq` if there are options, else `text` |
 | `text` | yes | The question (Markdown) |
-| `options` | mcq | At least two `{id, text}` items |
-| `multi_select` | no | `true` lets students pick several options |
-| `correct` | yes | Option id(s) for mcq; accepted answers for text. A single value or a list |
+| `options` | mcq | At least two items: `{id, text}` or plain text (ids `a`, `b`, ...) |
+| `multi_select` | no | `true` lets students pick several options. Default: true when several are correct |
+| `correct` | yes | Option id(s) or exact option text for mcq; accepted answers for text. A single value or a list |
 
 ## Showing answers
 

@@ -45,12 +45,12 @@ Every field PyShala reads. Anything else is ignored, and
 
 | Field | Description |
 |---|---|
-| `id` | Unique within the lesson |
-| `type` | `mcq` (default) or `text` |
+| `id` | Unique within the lesson (default `q1`, `q2`... by position) |
+| `type` | `mcq` or `text` (default: `mcq` with options, `text` without) |
 | `text` | Question (Markdown) |
-| `options` | `mcq`: list of `{id, text}` |
-| `multi_select` | `mcq`: allow several answers |
-| `correct` | Option id(s), or accepted text answers |
+| `options` | `mcq`: list of `{id, text}`, or plain text (ids `a`, `b`, ...) |
+| `multi_select` | `mcq`: allow several answers (default: true when several are correct) |
+| `correct` | Option id(s) or exact option text, or accepted text answers |
 
 ## module.yaml
 
