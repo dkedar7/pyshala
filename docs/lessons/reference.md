@@ -29,7 +29,7 @@ Every field PyShala reads. Anything else is ignored, and
 | `stdin` | text | | Program input, one line per `input()` |
 | `expected_output` | text | | Expected printed output. Without `check`, a missing value means "prints nothing" |
 | `match` | `exact`, `contains`, `regex` | `exact` | How output is compared |
-| `ignore_case` | bool | `false` | Case-insensitive comparison |
+| `ignore_case` | bool | `false` | Case-insensitive comparison. Write `true`/`false` unquoted |
 | `ignore_whitespace` | bool | `false` | Ignore spacing, indentation and blank lines |
 | `check` | Python | | Runs after the student's code; passes if it doesn't raise |
 | `hidden` | bool | `false` | Hide input, expected output and check from students |

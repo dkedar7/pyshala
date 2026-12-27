@@ -342,3 +342,58 @@ def test_new_from_example(tmp_path, capsys):
     assert main(["validate", str(target), "--strict"]) == 0
     assert main(["new", str(tmp_path / "x"), "--example", "nope"]) == 1
     assert "Choose from" in capsys.readouterr().err
+
+
+# --- forgiving shapes: single items and quoted true/false ---------------------
+
+def test_single_test_written_without_dash_still_grades(tmp_path):
+    # Dropping it would leave no tests, and any submission would complete.
+    root = course(tmp_path, "title: T\ninstructions: x\nsolution: print(1)\n"
+                            "test_cases:\n  expected_output: '1'\n")
+    loader = LessonLoader(str(root))
+    loader.load_all()
+    assert [tc.expected_output for tc in loader.get_lesson("mod", "01_lesson").test_cases] == ["1"]
+    issues = validate_course(root)
+    assert [i for i in issues if i.severity == "error"] == []
+    assert any("test_cases should be a list" in i.message for i in issues)
+
+
+@pytest.mark.parametrize("value,hidden", [("'false'", False), ("'no'", False), ("'yes'", True), ("true", True)])
+def test_quoted_booleans_mean_what_they_say(tmp_path, value, hidden):
+    root = course(tmp_path, f"title: T\ninstructions: x\ntest_cases:\n"
+                            f"  - expected_output: '1'\n    hidden: {value}\n    ignore_case: 'off'\n")
+    loader = LessonLoader(str(root))
+    loader.load_all()
+    tc = loader.get_lesson("mod", "01_lesson").test_cases[0]
+    assert tc.hidden is hidden and tc.ignore_case is False
+
+
+def test_unreadable_boolean_is_an_error(tmp_path):
+    root = course(tmp_path, "title: T\ninstructions: x\ntest_cases:\n"
+                            "  - expected_output: '1'\n    hidden: sometimes\n")
+    joined = "\n".join(messages(validate_course(root)))
+    assert "hidden must be true or false, not 'sometimes'" in joined
+
+
+def test_module_lessons_as_one_name(tmp_path):
+    root = course(tmp_path, "title: A\ninstructions: x\n")
+    write(root / "mod" / "02_b.yaml", "title: B\ninstructions: x\n")
+    write(root / "mod" / "module.yaml", "name: M\nlessons: 01_lesson.yaml\n")
+    loader = LessonLoader(str(root))
+    [module] = loader.load_all()
+    assert [l.id for l in module.lessons] == ["01_lesson"]
+
+
+def test_bare_assert_failure_names_the_line():
+    from pyshala.services.grading import describe_check_failure
+
+    stderr = (
+        'Traceback (most recent call last):\n'
+        '  File "C:\\tmp\\script.py", line 4, in <module>\n'
+        '    assert f(1) == 2\n'
+        '           ^^^^^^^^^\n'
+        'AssertionError\n'
+    )
+    assert describe_check_failure(stderr) == "Check failed: assert f(1) == 2"
+    assert describe_check_failure(stderr.replace("AssertionError\n", "AssertionError: f(1) should be 2\n")) \
+        == "Check failed: f(1) should be 2"

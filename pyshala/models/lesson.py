@@ -24,6 +24,39 @@ def _text_list(value: Any) -> list[str]:
 
 MATCH_MODES = ("exact", "contains", "regex")
 
+TRUE_WORDS = {"true", "yes", "y", "on", "1"}
+FALSE_WORDS = {"false", "no", "n", "off", "0", ""}
+
+
+def as_flag(value: Any, default: bool = False) -> bool:
+    """Read a YAML true/false that an author may have quoted.
+
+    ``bool("false")`` is True, so a quoted ``hidden: "false"`` used to hide
+    the test. Unrecognized values fall back to ``default``.
+    """
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        word = value.strip().lower()
+        if word in TRUE_WORDS:
+            return True
+        if word in FALSE_WORDS:
+            return False
+    return default
+
+
+def as_items(value: Any) -> list:
+    """A YAML list, or a single item an author wrote without the leading ``-``."""
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return value
+    return [value]
+
 # Other names authors use for the two question types.
 QUESTION_TYPE_ALIASES = {
     "multiple_choice": "mcq", "multiple-choice": "mcq", "multiplechoice": "mcq",
@@ -146,7 +179,7 @@ class Question:
             type=_text(data.get("type", "mcq")),
             text=_text(data.get("text", "")),
             options=options,
-            multi_select=bool(data.get("multi_select", False)),
+            multi_select=as_flag(data.get("multi_select")),
             correct=_text_list(data.get("correct")),
         )
 
@@ -190,10 +223,10 @@ class TestCase:
             stdin=_text(data.get("stdin", "")),
             expected_output=_text(data.get("expected_output", "")),
             description=_text(data.get("description", "")),
-            hidden=bool(data.get("hidden", False)),
+            hidden=as_flag(data.get("hidden")),
             match=_text(data.get("match", "exact")).lower() or "exact",
-            ignore_case=bool(data.get("ignore_case", False)),
-            ignore_whitespace=bool(data.get("ignore_whitespace", False)),
+            ignore_case=as_flag(data.get("ignore_case")),
+            ignore_whitespace=as_flag(data.get("ignore_whitespace")),
             check=_text(data.get("check", "")),
         )
 

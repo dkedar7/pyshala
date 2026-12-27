@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from ..models.lesson import DataFile, Lesson, Question, TestCase, _text, _text_list
+from ..models.lesson import DataFile, Lesson, Question, TestCase, _text, _text_list, as_items
 from ..models.module import Module
 from .validation import Issue, load_yaml, validate_course
 
@@ -111,8 +111,12 @@ class LessonLoader:
         if module_file.exists():
             data, _errors = load_yaml(module_file, str(module_file))
         if isinstance(data, dict):
-            if not isinstance(data.get("lessons"), list):
-                data = {**data, "lessons": []}
+            lessons = data.get("lessons")
+            if isinstance(lessons, str) and lessons:
+                lessons = [lessons]
+            if not isinstance(lessons, list):
+                lessons = []
+            data = {**data, "lessons": lessons}
             module = Module.from_dict(data, module_id=module_id)
             module.name = _text(module.name)
             module.description = _text(module.description)
@@ -193,8 +197,7 @@ class LessonLoader:
         lesson_id = lesson_path.stem
 
         # Parse test cases
-        def as_list(value) -> list:
-            return value if isinstance(value, list) else []
+        as_list = as_items  # a single test or file written without "- " still counts
 
         test_cases = [
             TestCase.from_dict(tc) for tc in as_list(data.get("test_cases")) if isinstance(tc, dict)

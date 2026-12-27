@@ -15,7 +15,7 @@ from typing import Any, Optional
 
 import yaml
 
-from ..models.lesson import MATCH_MODES, normalize_question
+from ..models.lesson import FALSE_WORDS, MATCH_MODES, TRUE_WORDS, as_flag, as_items, normalize_question
 
 LESSON_KEYS = {
     "title", "description", "order", "type", "instructions",
@@ -164,7 +164,7 @@ def validate_lesson_data(data: Any, lesson_path: Path, display: str) -> list[Iss
         if key in data and data[key] is not None and not _is_text(data[key]):
             c.error(f"{key} must be text (use a | block).", key)
 
-    data_files = data.get("data_files", [])
+    data_files = _listed(data, "data_files", c, "file") or []
     if not isinstance(data_files, list):
         c.error("data_files must be a list.", "data_files")
     else:
@@ -190,10 +190,42 @@ def validate_lesson_data(data: Any, lesson_path: Path, display: str) -> list[Iss
     return c.issues
 
 
+def _listed(data: dict, key: str, c: _Collector, item: str) -> Any:
+    """Return data[key] as a list, warning when a single item lacks its "- "."""
+    value = data.get(key)
+    if value is None or isinstance(value, list):
+        return value
+    if isinstance(value, dict) or (isinstance(value, str) and key == "lessons"):
+        c.warn(
+            f"{key} should be a list. This is read as one {item}; "
+            f"start it with '- ' to make that explicit.",
+            key,
+        )
+        return [value]
+    return value
+
+
+def _check_flags(data: dict, keys: tuple, c: _Collector, loc: str) -> None:
+    """true/false fields: quoted words work but say so; anything else is wrong."""
+    for key in keys:
+        value = data.get(key)
+        if value is None or isinstance(value, bool):
+            continue
+        where = f"{loc}.{key}" if loc else key
+        word = value.strip().lower() if isinstance(value, str) else None
+        if word in TRUE_WORDS or word in FALSE_WORDS:
+            meaning = "true" if word in TRUE_WORDS else "false"
+            c.warn(f"{key} is the text {value!r}, read as {meaning}. Write {meaning} without quotes.", where)
+        elif isinstance(value, (int, float)) and value in (0, 1):
+            continue
+        else:
+            c.error(f"{key} must be true or false, not {value!r}.", where)
+
+
 def _validate_code_lesson(data: dict, c: _Collector) -> None:
     if data.get("questions"):
         c.warn("questions are only used by quiz lessons (add type: quiz).", "questions")
-    tests = data.get("test_cases", [])
+    tests = _listed(data, "test_cases", c, "test")
     if tests is None:
         tests = []
     if not isinstance(tests, list):
@@ -207,6 +239,7 @@ def _validate_code_lesson(data: dict, c: _Collector) -> None:
             c.error("Each test case must be a mapping (expected_output:, stdin:, ...).", loc)
             continue
         c.unknown_keys(tc, TEST_CASE_KEYS, loc)
+        _check_flags(tc, ("hidden", "ignore_case", "ignore_whitespace"), c, loc)
         if "expected_output" not in tc and not tc.get("check"):
             c.error("A test needs expected_output, check, or both.", loc)
         for key in ("expected_output", "stdin"):
@@ -240,7 +273,7 @@ def _validate_code_lesson(data: dict, c: _Collector) -> None:
 def _validate_quiz_lesson(data: dict, c: _Collector) -> None:
     if data.get("test_cases"):
         c.warn("test_cases are ignored in quiz lessons.", "test_cases")
-    questions = data.get("questions")
+    questions = _listed(data, "questions", c, "question")
     if not isinstance(questions, list) or not questions:
         c.error("A quiz needs a non-empty questions list.", "questions")
         return
@@ -251,6 +284,7 @@ def _validate_quiz_lesson(data: dict, c: _Collector) -> None:
             c.error("Each question must be a mapping (id:, type:, text:, ...).", loc)
             continue
         c.unknown_keys(q, QUESTION_KEYS, loc)
+        _check_flags(q, ("multi_select",), c, loc)
         q = normalize_question(q, i)
         qid = str(q["id"])
         if qid in seen:
@@ -288,7 +322,7 @@ def _validate_quiz_lesson(data: dict, c: _Collector) -> None:
                     f"Use an option's id ({', '.join(ids)}) or its exact text.",
                     f"{loc}.correct",
                 )
-            if len(correct_list) > 1 and not q.get("multi_select"):
+            if len(correct_list) > 1 and not as_flag(q.get("multi_select")):
                 c.error(
                     "Several correct options but multi_select is false; "
                     "students could never answer this. Remove multi_select: false.",
@@ -312,7 +346,7 @@ def validate_module_data(data: Any, module_dir: Path, display: str) -> list[Issu
         c.error("module.yaml must be a mapping (name:, description:, lessons:).")
         return c.issues
     c.unknown_keys(data, MODULE_KEYS)
-    lessons = data.get("lessons")
+    lessons = _listed(data, "lessons", c, "lesson file")
     if lessons is not None:
         if not isinstance(lessons, list):
             c.error("lessons must be a list of lesson file names.", "lessons")
@@ -375,8 +409,8 @@ def validate_course(lessons_path: str | Path) -> list[Issue]:
             issues += errs
             if not errs:
                 issues += validate_module_data(data, module_dir, rel(module_file))
-                if isinstance(data, dict) and isinstance(data.get("lessons"), list):
-                    listed = data["lessons"]
+                if isinstance(data, dict) and isinstance(data.get("lessons"), (list, str)):
+                    listed = as_items(data["lessons"])
         if listed is not None:
             files = [module_dir / str(n) for n in listed if (module_dir / str(n)).is_file()]
         else:

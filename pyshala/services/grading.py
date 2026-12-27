@@ -57,6 +57,14 @@ def describe_check_failure(stderr: str) -> str:
     last = lines[-1]
     if last.startswith("AssertionError"):
         detail = last[len("AssertionError"):].lstrip(": ").strip()
+        if not detail:
+            # A bare ``assert`` has no message: name the line that failed.
+            for line in reversed(lines[:-1]):
+                code = line.strip()
+                if code and set(code) - set("^~ "):
+                    if not code.startswith(("File ", "Traceback")):
+                        detail = code
+                    break
         return f"Check failed: {detail}" if detail else "Check failed."
     return "\n".join(lines[-6:])
 
