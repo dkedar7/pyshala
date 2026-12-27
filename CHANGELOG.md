@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A quoted true/false was read backwards: `hidden: "false"` hid the test,
+  because any non-empty text counts as true. `hidden`, `ignore_case`,
+  `ignore_whitespace` and `multi_select` now read `"false"`, `"no"`, `"off"`
+  and `"0"` as false, and `pyshala validate` warns about the quotes. Other
+  words (`hidden: sometimes`) are an error.
+- A single test written without its leading `- ` (`test_cases:` followed by
+  `expected_output: ...`) was dropped, leaving the lesson with no tests, so
+  any submission completed it. It is now read as one test, and `validate`
+  warns. The same goes for one data file, one quiz question, and a single
+  lesson name in `module.yaml`'s `lessons`.
+- A failed bare `assert` in a check said only "Check failed." It now names
+  the failing line, e.g. "Check failed: assert f(1) == 2", in the app and in
+  `pyshala validate --check-solutions`. Hidden tests still don't reveal it.
+
 ## [0.4.0] - 2026-12-26
 
 ### Added
