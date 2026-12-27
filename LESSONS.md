@@ -294,7 +294,7 @@ starter_code: |
 
 data_files:
   - name: sales.csv
-    path: sales.csv
+    path: sales.csv   # or just: data_files: [sales.csv]
 
 test_cases:
   - description: "Calculates total sales"

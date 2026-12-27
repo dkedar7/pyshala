@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the failing line, e.g. "Check failed: assert f(1) == 2", in the app and in
   `pyshala validate --check-solutions`. Hidden tests still don't reveal it.
 
+### Added
+- `data_files` accepts plain file names: `data_files: [sales.csv]` is short
+  for `name: sales.csv` and `path: sales.csv`.
+
 ## [0.4.0] - 2026-12-26
 
 ### Added
