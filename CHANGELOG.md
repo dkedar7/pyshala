@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-28
+
 ### Fixed
 - Every start printed Reflex's "REFLEX_SECRET_KEY is not set" warning and
   made a new session key, so every open browser page lost its session when
