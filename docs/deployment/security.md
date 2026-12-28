@@ -16,6 +16,7 @@ Every submission runs in a fresh Python subprocess with:
 | Processes student code can start (stops fork bombs) | 64 on Windows; on Linux use `docker run --pids-limit 512` (set in `docker-compose.yml`) | `MAX_PROCESSES` (`0` disables) |
 | Largest file it can write (Linux/macOS) | 64 MB | — |
 | Environment | Scrubbed: no server variables or secrets, `HOME`/`TMP` point to a throwaway directory | — |
+| Browser session signing key | Created on first start in `PYSHALA_HOME/secret_key` (owner-only), never baked into the Docker image | `REFLEX_SECRET_KEY` |
 
 Hidden test cases never leave the server. The browser only receives a test's
 description and, after grading, the result. Grading always uses the lesson

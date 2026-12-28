@@ -8,12 +8,16 @@ PORT="${PORT:-8080}"
 PUBLIC_URL="${PUBLIC_URL:-http://localhost:${PORT}}"
 
 if [ "$1" = "--warm-up" ]; then
-    pyshala --host 127.0.0.1 > /tmp/warm-up.log 2>&1 &
+    # A throwaway key, so no secret is written into the image: each container
+    # creates its own in $PYSHALA_HOME on first start.
+    REFLEX_SECRET_KEY="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')" \
+        pyshala --host 127.0.0.1 > /tmp/warm-up.log 2>&1 &
     pid=$!
     for _ in $(seq 1 180); do
         if curl -fs http://127.0.0.1:8000/ping > /dev/null && curl -fs http://127.0.0.1:3000 > /dev/null; then
             kill "$pid"; wait "$pid" 2>/dev/null || true
             pkill -f "reflex run" 2>/dev/null || true
+            rm -f "${PYSHALA_HOME:-$HOME/.pyshala}/secret_key"
             echo "Warm-up done."; exit 0
         fi
         sleep 2

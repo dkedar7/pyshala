@@ -1,6 +1,7 @@
 """PyShala application class for programmatic usage."""
 
 import os
+import secrets
 import shutil
 import subprocess
 import sys
@@ -13,7 +14,13 @@ DEFAULT_LESSONS_DIR = "./lessons"
 def bundled_lessons_path() -> Optional[Path]:
     """Return the sample course shipped inside the package, if present."""
     path = Path(__file__).parent / "sample_lessons"
-    return path if path.is_dir() else None
+    if path.is_dir():
+        return path
+    # A source checkout (editable install): the sample course is the repo's lessons/.
+    repo = Path(__file__).parent.parent
+    if (repo / "pyproject.toml").is_file() and (repo / "lessons").is_dir():
+        return repo / "lessons"
+    return None
 
 
 def pyshala_home() -> Path:
@@ -22,6 +29,36 @@ def pyshala_home() -> Path:
     Override with the ``PYSHALA_HOME`` environment variable.
     """
     return Path(os.getenv("PYSHALA_HOME") or Path.home() / ".pyshala")
+
+
+SECRET_KEY_FILE = "secret_key"
+
+
+def persistent_secret_key(home: Optional[Path] = None) -> Optional[str]:
+    """A secret key for Reflex sessions, created once and kept in PYSHALA_HOME.
+
+    Without one, Reflex makes a new key at every start, prints a warning, and
+    every open browser session is rejected after a restart. Returns None if
+    the key can't be stored; Reflex then falls back to its temporary key.
+    """
+    path = (home or pyshala_home()) / SECRET_KEY_FILE
+    try:
+        key = path.read_text(encoding="ascii").strip()
+        if len(key) >= 64:
+            return key
+    except (OSError, UnicodeDecodeError):
+        pass
+    key = secrets.token_hex(32)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f"{SECRET_KEY_FILE}.{os.getpid()}.tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="ascii") as f:
+            f.write(key)
+        os.replace(tmp, path)
+    except OSError:
+        return None
+    return key
 
 
 
@@ -168,6 +205,10 @@ class PyShala:
         if self.api_url:
             env["PYSHALA_API_URL"] = self.api_url
         env["PYSHALA_ENV"] = getattr(self, "_env_mode", None) or "dev"
+        if not env.get("REFLEX_SECRET_KEY", "").strip():
+            key = persistent_secret_key()
+            if key:
+                env["REFLEX_SECRET_KEY"] = key
         if self.app_name:
             env["APP_NAME"] = self.app_name
         else:
