@@ -92,7 +92,8 @@ class TestCreateApp:
 class TestEnvironmentSetup:
     """Tests for environment variable setup."""
 
-    def test_setup_environment(self, tmp_path):
+    def test_setup_environment(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("PYSHALA_HOME", str(tmp_path / "home"))
         lessons_dir = tmp_path / "lessons"
         lessons_dir.mkdir()
 
@@ -107,6 +108,55 @@ class TestEnvironmentSetup:
         assert env["LESSONS_PATH"] == str(lessons_dir)
         assert env["MAX_EXECUTION_TIME"] == "15.0"
         assert env["PYTHON_PATH"] == "/usr/bin/python3"
+
+
+class TestSecretKey:
+    """Reflex sessions survive restarts: the key is kept, not regenerated."""
+
+    def _env(self, tmp_path, monkeypatch, **extra):
+        monkeypatch.setenv("PYSHALA_HOME", str(tmp_path / "home"))
+        monkeypatch.delenv("REFLEX_SECRET_KEY", raising=False)
+        for k, v in extra.items():
+            monkeypatch.setenv(k, v)
+        (tmp_path / "lessons").mkdir(exist_ok=True)
+        return PyShala(lessons_path=str(tmp_path / "lessons"))._setup_environment()
+
+    def test_key_is_created_once_and_reused(self, tmp_path, monkeypatch):
+        first = self._env(tmp_path, monkeypatch)["REFLEX_SECRET_KEY"]
+        second = self._env(tmp_path, monkeypatch)["REFLEX_SECRET_KEY"]
+        assert len(first) == 64 and first == second
+        key_file = tmp_path / "home" / "secret_key"
+        assert key_file.read_text() == first
+        if sys.platform != "win32":
+            assert key_file.stat().st_mode & 0o077 == 0
+
+    def test_explicit_key_wins_and_nothing_is_written(self, tmp_path, monkeypatch):
+        mine = "k" * 40
+        env = self._env(tmp_path, monkeypatch, REFLEX_SECRET_KEY=mine)
+        assert env["REFLEX_SECRET_KEY"] == mine
+        assert not (tmp_path / "home" / "secret_key").exists()
+
+    def test_short_or_corrupt_key_file_is_replaced(self, tmp_path, monkeypatch):
+        (tmp_path / "home").mkdir()
+        (tmp_path / "home" / "secret_key").write_text("short")
+        key = self._env(tmp_path, monkeypatch)["REFLEX_SECRET_KEY"]
+        assert len(key) == 64
+
+    def test_unwritable_home_falls_back_to_reflex(self, tmp_path, monkeypatch):
+        blocker = tmp_path / "file"
+        blocker.write_text("")
+        monkeypatch.setenv("PYSHALA_HOME", str(blocker / "home"))  # parent is a file
+        monkeypatch.delenv("REFLEX_SECRET_KEY", raising=False)
+        (tmp_path / "lessons").mkdir()
+        env = PyShala(lessons_path=str(tmp_path / "lessons"))._setup_environment()
+        assert "REFLEX_SECRET_KEY" not in env
+
+
+def test_sample_course_is_found_from_a_source_checkout():
+    from pyshala.app import bundled_lessons_path
+
+    sample = bundled_lessons_path()
+    assert sample is not None and any(sample.glob("*/*.yaml"))
 
 
 class TestVersion:

@@ -66,7 +66,8 @@ variables (useful in Docker):
 | `MAX_CONCURRENT_RUNS` | number of CPUs | Runs at the same time; others wait their turn |
 | `PYTHON_PATH` | PyShala's interpreter | Python that runs student code |
 | `PYSHALA_CONFIG` | `<course>/config.yaml` | Use a config file from somewhere else |
-| `PYSHALA_HOME` | `~/.pyshala` | Where PyShala keeps its web app build cache |
+| `PYSHALA_HOME` | `~/.pyshala` | Where PyShala keeps its web app build cache and session key |
+| `REFLEX_SECRET_KEY` | kept in `PYSHALA_HOME/secret_key` | Signs browser sessions. PyShala creates one on first start and reuses it, so open pages survive a restart. Set it yourself (64+ random characters) to share one key across several servers |
 | `PYSHALA_SHOW_ISSUES` | `1` | Set to `0` to hide the lesson-problems banner in dev mode |
 
 A single lesson can raise its own time limit with `timeout:`; see

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Every start printed Reflex's "REFLEX_SECRET_KEY is not set" warning and
+  made a new session key, so every open browser page lost its session when
+  the server restarted. PyShala now creates a key once, keeps it in
+  `PYSHALA_HOME/secret_key` (readable only by you), and passes it to Reflex.
+  A `REFLEX_SECRET_KEY` you set yourself still wins. The Docker image's
+  build-time warm-up uses a throwaway key, so no key ships in the image;
+  each container creates its own on first start.
+- From a source checkout (`pip install -e .`), `pyshala` with no path
+  outside a course folder failed with "Lessons path does not exist" instead
+  of serving the sample course as the help text promises.
+
 ## [0.4.1] - 2026-12-27
 
 ### Fixed
