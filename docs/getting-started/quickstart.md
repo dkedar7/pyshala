@@ -1,3 +1,8 @@
+---
+title: "Quick start: make a Python course"
+description: Create an interactive Python course, edit a lesson, check it and share it with students on your network.
+---
+
 # Quick start
 
 ## 1. Try the sample course

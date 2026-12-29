@@ -1,3 +1,8 @@
+---
+title: Command-line reference
+description: Every option of pyshala, pyshala new and pyshala validate.
+---
+
 # Command-line reference
 
 ## pyshala

@@ -1,3 +1,8 @@
+---
+title: Example Python courses
+description: "Five complete Python courses to start from: functions and testing, data files, text processing, algorithms and quizzes."
+---
+
 # Example gallery
 
 Five complete courses, each built to show off different features. Every one

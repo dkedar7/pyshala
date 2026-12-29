@@ -1,3 +1,8 @@
+---
+title: How to design coding exercises
+description: Advice on ordering lessons, writing exercises and tests, and quiz questions that teach.
+---
+
 # Best Practices
 
 ## Module Structure

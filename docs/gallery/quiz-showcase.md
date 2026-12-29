@@ -1,3 +1,8 @@
+---
+title: "Example course: Python quizzes"
+description: Two quizzes that show single-answer, multiple-answer and text questions.
+---
+
 # Quiz showcase
 
 Two quizzes, no coding. Questions and options use inline code and bold; text answers accept common variants.

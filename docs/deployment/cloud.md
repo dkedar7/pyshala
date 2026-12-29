@@ -1,3 +1,8 @@
+---
+title: Host a Python course in the cloud
+description: Put a PyShala course online with Fly.io, Render, Google Cloud Run or your own server.
+---
+
 # Cloud hosting
 
 Any host that runs a container and supports WebSockets works. Use the

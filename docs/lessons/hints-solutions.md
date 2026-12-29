@@ -1,3 +1,8 @@
+---
+title: Hints and solutions
+description: Give students hints one at a time, and unlock a solution after a real attempt.
+---
+
 # Hints and solutions
 
 ## Hints

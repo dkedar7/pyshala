@@ -1,3 +1,8 @@
+---
+title: Configuration
+description: Set your course's title, icon and solution policy, and the options and environment variables PyShala reads.
+---
+
 # Configuration
 
 Everything is optional. A course with no `config.yaml` works with sensible

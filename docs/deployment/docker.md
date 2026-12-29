@@ -1,3 +1,8 @@
+---
+title: Host a Python course with Docker
+description: Run PyShala in Docker on one port, let other machines in, and choose how much memory a class needs.
+---
+
 # Docker
 
 The image runs PyShala behind a small proxy, so the whole app is on **one

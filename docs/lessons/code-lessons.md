@@ -1,3 +1,8 @@
+---
+title: Grade student Python code automatically
+description: Test what a student's code prints, or call their functions directly. Hidden tests, data files, time limits and hints.
+---
+
 # Code lessons
 
 Students write Python in the editor. **Run** executes it with input they
