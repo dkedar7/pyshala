@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from ..models.lesson import DataFile
-from .grading import describe_check_failure, outputs_match, with_check
+from .grading import describe_check_failure, error_hint, outputs_match, with_check
 
 # Default cap on captured stdout/stderr per stream. Student code that prints
 # more than this is stopped, so a runaway print loop cannot exhaust server
@@ -51,6 +51,8 @@ class ExecutionResult:
     output_limit_exceeded: bool = False
     timeout_seconds: Optional[float] = None
     output_limit_bytes: Optional[int] = None
+    # Plain-language help for the error in stderr, e.g. an EOFError.
+    hint: str = ""
 
     @property
     def is_success(self) -> bool:
@@ -81,10 +83,25 @@ class ExecutionResult:
                 "Check for an infinite loop that prints."
             )
         if self.stderr:
-            return self.stderr
+            return f"{self.stderr.rstrip()}\n{self.hint}" if self.hint else self.stderr
         if self.return_code != 0:
             return f"Process exited with code {self.return_code}"
         return ""
+
+
+def _hide_workdir(text: str, workdir: str, script_path: str) -> str:
+    """Tracebacks name the student's file as main.py, not a server temp path.
+
+    The temp path shows the server's user name and folders, and means
+    nothing to a student.
+    """
+    if not text:
+        return text
+    for path in {script_path, os.path.realpath(script_path)}:
+        text = text.replace(f'"{path}"', '"main.py"')
+    for path in {workdir, os.path.realpath(workdir)}:
+        text = text.replace(path + os.sep, "").replace(path, ".")
+    return text
 
 
 @dataclass
@@ -457,9 +474,12 @@ class LocalExecutor:
 
             try:
                 async with self._get_semaphore():
-                    return await self._run(
+                    result = await self._run(
                         script_path, stdin, tmpdir, timeout or self.timeout
                     )
+                result.stderr = _hide_workdir(result.stderr, tmpdir, script_path)
+                result.hint = error_hint(result.stderr, stdin)
+                return result
             except Exception as e:
                 return ExecutionResult(
                     stderr=str(e),

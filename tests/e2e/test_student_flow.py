@@ -70,6 +70,18 @@ def test_solve_lesson_end_to_end(page: Page, base_url: str, shots):
     assert 'print("Hello, World!")' in editor_code(page)
 
 
+def test_run_errors_are_readable(page: Page, base_url: str):
+    page.goto(f"{base_url}/lesson/01_first_steps/02_functions")
+    wait_ready(page)
+    set_code(page, "name = input()")
+    page.locator("#pyshala-run").click()
+    output = page.locator("#pyshala-run-output")
+    # The student's file is main.py, never the server's temp path ...
+    expect(output).to_contain_text('File "main.py", line 1')
+    expect(output).not_to_contain_text("script.py")
+    # ... and an EOFError says what went wrong.
+    expect(output).to_contain_text("Hint: input() was called, but there was no input to read.")
+
 def test_check_tests_and_hidden_tests(page: Page, base_url: str):
     page.goto(f"{base_url}/lesson/01_first_steps/02_functions")
     wait_ready(page)

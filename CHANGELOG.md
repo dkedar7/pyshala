@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Error messages showed the server's temporary path, e.g.
+  `File "C:\Users\<server user>\AppData\Local\Temp\tmpab12\script.py"`,
+  which told every student the server's user name and folders. Tracebacks
+  now name the student's file `main.py`, and the run folder is hidden.
+- An `EOFError` ("EOF when reading a line") now comes with a hint: input()
+  was called with no input to read, or more times than the input has lines
+  (with the count). Shown under Run and in test results.
+
 ## [0.4.2] - 2026-12-28
 
 ### Fixed

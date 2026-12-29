@@ -49,6 +49,20 @@ def with_check(source_code: str, check: str) -> str:
     return source_code.rstrip("\n") + CHECK_SEPARATOR + check
 
 
+def error_hint(stderr: str, stdin: str) -> str:
+    """A plain-language hint for errors beginners can't decode, or ""."""
+    lines = [l for l in stderr.strip().splitlines() if l.strip()]
+    if not lines or not lines[-1].startswith("EOFError"):
+        return ""
+    given = len(stdin.splitlines())
+    if given == 0:
+        return "Hint: input() was called, but there was no input to read."
+    return (
+        f"Hint: input() was called more times than there are lines of input "
+        f"({given} line{'s' if given != 1 else ''} given)."
+    )
+
+
 def describe_check_failure(stderr: str) -> str:
     """Turn a failed check's traceback into a short message for students."""
     lines = [l for l in stderr.strip().splitlines() if l.strip()]
