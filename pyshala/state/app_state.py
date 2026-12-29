@@ -586,7 +586,7 @@ class AppState(rx.State):
                     self.run_status, self.run_message = "ok", ""
                 else:
                     self.run_status = "error"
-                    self.run_message = "" if result.stderr else result.error_message
+                    self.run_message = result.hint if result.stderr else result.error_message
                 self.is_running = False
         except Exception as e:  # pragma: no cover - defensive
             async with self:

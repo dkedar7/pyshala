@@ -257,3 +257,43 @@ class TestExecutionLimits:
             ],
         )
         assert results.all_passed, [r.actual_output for r in results.test_results]
+
+
+class TestStudentFacingErrors:
+    """Error output students see: no server paths, and help for EOFError."""
+
+    @pytest.fixture
+    def executor(self):
+        return LocalExecutor(timeout=5.0)
+
+    async def test_traceback_names_main_py_not_a_server_path(self, executor):
+        import tempfile
+
+        result = await executor.execute("x = 1\nprint(undefined_name)")
+        assert 'File "main.py", line 2' in result.stderr
+        assert "script.py" not in result.stderr
+        assert tempfile.gettempdir() not in result.stderr
+
+    async def test_syntax_error_names_main_py(self, executor):
+        result = await executor.execute("print('hi'")
+        assert 'File "main.py", line 1' in result.stderr
+
+    async def test_eof_error_explains_input_ran_out(self, executor):
+        result = await executor.execute("a = input()\nb = input()", stdin="5\n")
+        assert result.stderr.rstrip().endswith("EOFError: EOF when reading a line")
+        assert result.hint == (
+            "Hint: input() was called more times than there are lines of input (1 line given)."
+        )
+        none = await executor.execute("input()")
+        assert none.hint == "Hint: input() was called, but there was no input to read."
+
+    async def test_other_errors_get_no_hint(self, executor):
+        result = await executor.execute("1 / 0")
+        assert result.hint == ""
+
+    async def test_test_result_includes_the_hint(self, executor):
+        results = await executor.run_tests(
+            "a = input()\nb = input()", [{"stdin": "5\n", "expected_output": "x"}]
+        )
+        message = results.test_results[0].error_message
+        assert "EOFError" in message and "1 line given" in message
