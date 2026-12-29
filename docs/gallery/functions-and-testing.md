@@ -1,3 +1,8 @@
+---
+title: "Example course: Python functions and testing"
+description: Students write small Python functions, and tests call their code directly and explain each mistake.
+---
+
 # Functions and testing
 
 Students write small functions, and every exercise is graded by `check:` tests that call their code directly. Failed asserts explain the mistake in plain words.

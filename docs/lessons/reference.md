@@ -1,3 +1,8 @@
+---
+title: Lesson file reference
+description: Every field PyShala reads in a lesson, a module and a course file, with its type and default.
+---
+
 # YAML reference
 
 Every field PyShala reads. Anything else is ignored, and

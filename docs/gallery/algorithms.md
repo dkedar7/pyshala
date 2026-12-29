@@ -1,3 +1,8 @@
+---
+title: "Example course: algorithms in Python"
+description: "Loops, recursion and performance: lessons where only the efficient solution passes in time."
+---
+
 # Algorithms
 
 Loops and recursion, then performance: here the efficient solution is the one that passes.

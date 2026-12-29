@@ -1,3 +1,8 @@
+---
+title: Install PyShala
+description: Install PyShala with pip, uv or pipx, and what to expect the first time it starts.
+---
+
 # Installation
 
 PyShala needs **Python 3.10 or newer**.

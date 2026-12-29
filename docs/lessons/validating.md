@@ -1,3 +1,8 @@
+---
+title: Check a course before students see it
+description: Find mistakes in your lesson files and prove that every lesson can be solved, on your machine or in CI.
+---
+
 # Validating a course
 
 ```bash

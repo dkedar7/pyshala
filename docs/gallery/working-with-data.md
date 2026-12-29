@@ -1,3 +1,8 @@
+---
+title: "Example course: CSV and JSON files in Python"
+description: Students read, summarize and write CSV and JSON files with Python's standard library.
+---
+
 # Working with data
 
 Read, summarize and write CSV and JSON files with the standard library. Each lesson ships its data files next to the student's code.

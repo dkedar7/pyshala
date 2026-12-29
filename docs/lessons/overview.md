@@ -1,3 +1,8 @@
+---
+title: Write interactive Python lessons in YAML
+description: "How a PyShala course is laid out: folders for modules, one YAML file for each lesson, and Markdown instructions."
+---
+
 # Writing lessons
 
 A course is a folder of YAML files. Each module is a sub-folder; each lesson

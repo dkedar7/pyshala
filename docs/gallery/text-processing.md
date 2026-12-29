@@ -1,3 +1,8 @@
+---
+title: "Example course: strings and regular expressions"
+description: Students practice Python string methods and regular expressions, with tests only as strict as they need to be.
+---
+
 # Text processing
 
 String methods and regular expressions, where each lesson's tests are only as strict as they need to be and the instructions say why.

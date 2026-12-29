@@ -1,3 +1,8 @@
+---
+title: Running student code safely
+description: What PyShala limits when it runs student code, what it doesn't protect against, and what to add before you open a course to the public.
+---
+
 # Security and isolation
 
 PyShala runs student code on your server. Before you open it to the internet,

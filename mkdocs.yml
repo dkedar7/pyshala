@@ -1,6 +1,6 @@
 site_name: PyShala
 site_url: https://dkedar7.github.io/pyshala
-site_description: A self-hosted interactive Python training platform
+site_description: Host your own interactive Python course. Students write code in the browser and get instant feedback.
 site_author: Kedar Dabhadkar
 repo_name: dkedar7/pyshala
 repo_url: https://github.com/dkedar7/pyshala
@@ -8,6 +8,7 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
+  custom_dir: overrides
   palette:
     - scheme: slate
       primary: indigo
@@ -75,6 +76,8 @@ markdown_extensions:
       permalink: true
 
 extra:
+  # The picture a shared link shows (overrides/main.html).
+  share_image: https://dkedar7.github.io/pyshala/assets/screenshots/test-failure.png
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/dkedar7/pyshala

@@ -1,4 +1,6 @@
 ---
+title: "PyShala: host your own interactive Python course"
+description: Write Python lessons in YAML. Students write code in the browser and get instant feedback from your tests. Open source, with no accounts or database.
 hide:
   - navigation
 ---

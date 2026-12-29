@@ -1,3 +1,8 @@
+---
+title: Python API
+description: Run a course, validate it, or grade student code from Python.
+---
+
 # Python API
 
 ## Run a course from Python

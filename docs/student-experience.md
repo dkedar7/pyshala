@@ -1,3 +1,8 @@
+---
+title: What students see
+description: "A tour of a PyShala course for a student: the home page, a lesson, quizzes, saved progress, shortcuts, and phones."
+---
+
 # What students see
 
 ## The home page

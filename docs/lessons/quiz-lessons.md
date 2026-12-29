@@ -1,3 +1,8 @@
+---
+title: Add quizzes to a Python course
+description: Write quiz lessons with single-answer, multiple-answer and text questions, and choose whether answers show.
+---
+
 # Quiz lessons
 
 Set `type: quiz` and list questions. Students answer, press **Submit**, and
