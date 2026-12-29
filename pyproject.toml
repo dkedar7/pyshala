@@ -1,6 +1,6 @@
 [project]
 name = "pyshala"
-version = "0.4.2"
+version = "0.4.3"
 description = "A self-hosted interactive Python training platform"
 readme = "README.md"
 license = { text = "MIT" }

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-29
+
 ### Fixed
 - Error messages showed the server's temporary path, e.g.
   `File "C:\Users\<server user>\AppData\Local\Temp\tmpab12\script.py"`,
