@@ -100,5 +100,6 @@ runs on that machine.
 
 ## Next
 
+- [From a Jupyter notebook](../lessons/notebooks.md): reuse exercises you already have
 - [Example gallery](../gallery/index.md): complete courses to copy from
 - [Configuration](configuration.md): title, branding, limits

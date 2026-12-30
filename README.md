@@ -27,6 +27,15 @@ Or start from a complete example:
 pyshala new my-course --example algorithms
 ```
 
+Already teach from Jupyter? Turn a notebook into a course:
+
+```bash
+pyshala import lab.ipynb --output my-course
+```
+
+Each code cell followed by `assert` tests becomes a lesson; nbgrader notebooks
+work as they are. [How it works](https://dkedar7.github.io/pyshala/lessons/notebooks/)
+
 Requires Python 3.10+. The first start downloads the web front end's packages
 (a minute or two, online); later starts take seconds.
 

@@ -7,6 +7,7 @@
 ```bash
 pip install pyshala
 pyshala new my-course        # starter course
+pyshala import lab.ipynb --output my-course   # lessons from a Jupyter/nbgrader notebook
 pyshala my-course            # serve it at http://localhost:3000
 pyshala validate my-course --check-solutions --strict
 ```
