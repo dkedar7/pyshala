@@ -206,6 +206,8 @@ class LessonLoader:
         # Parse data files
         data_files = []
         for df_data in as_list(data.get("data_files")):
+            if isinstance(df_data, str) and df_data:
+                df_data = {"name": df_data, "path": df_data}
             if not isinstance(df_data, dict):
                 continue
             df = DataFile.from_dict(df_data)

@@ -46,6 +46,8 @@ Every field PyShala reads. Anything else is ignored, and
 | `name` | File name student code opens (may include a sub-folder, e.g. `data/a.csv`) |
 | `path` | Where the file is, relative to the lesson YAML |
 
+A plain file name, `data_files: [sales.csv]`, means the same `name` and `path`.
+
 ## Quiz question
 
 | Field | Description |

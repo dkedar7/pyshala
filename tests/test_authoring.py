@@ -375,6 +375,17 @@ def test_unreadable_boolean_is_an_error(tmp_path):
     assert "hidden must be true or false, not 'sometimes'" in joined
 
 
+def test_data_file_short_form(tmp_path):
+    root = course(tmp_path, "title: T\ninstructions: x\ndata_files: [scores.csv]\n"
+                            "test_cases:\n  - expected_output: '1'\n")
+    (root / "mod" / "scores.csv").write_bytes(b"a,b\n")
+    assert [i for i in validate_course(root) if i.severity == "error"] == []
+    loader = LessonLoader(str(root))
+    loader.load_all()
+    [df] = loader.get_lesson("mod", "01_lesson").data_files
+    assert df.name == "scores.csv" and df.content == b"a,b\n"
+
+
 def test_module_lessons_as_one_name(tmp_path):
     root = course(tmp_path, "title: A\ninstructions: x\n")
     write(root / "mod" / "02_b.yaml", "title: B\ninstructions: x\n")

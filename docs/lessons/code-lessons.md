@@ -138,6 +138,13 @@ with open("sales.csv") as f:
     rows = list(csv.DictReader(f))
 ```
 
+When the file sits next to the lesson under the name student code opens,
+the file name alone is enough:
+
+```yaml
+data_files: [sales.csv]
+```
+
 Files are copied fresh into the working directory for every run, so student
 code can't change them for the next run.
 
