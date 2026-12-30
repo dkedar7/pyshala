@@ -1,6 +1,6 @@
 ---
 title: Command-line reference
-description: Every option of pyshala, pyshala new and pyshala validate.
+description: Every option of pyshala, pyshala new, pyshala import and pyshala validate.
 ---
 
 # Command-line reference
@@ -47,6 +47,21 @@ pyshala new PATH
 `PATH` must not exist or must be empty. The course has a printed-output
 lesson, a function lesson with `check` tests, hints and solutions, and a
 quiz.
+
+## pyshala import
+
+Make lessons from Jupyter notebooks. New in 0.5.0.
+
+```bash
+pyshala import NOTEBOOK... [--output PATH]
+```
+
+| Option | Description |
+|---|---|
+| `--output`, `-o` | Course to create, or an existing course to add modules to. Defaults to a new folder named after the first notebook |
+
+Each notebook becomes a module. Its code is never run, and files already in the
+course are kept. See [From a Jupyter notebook](../lessons/notebooks.md).
 
 ## pyshala validate
 

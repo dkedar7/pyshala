@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `pyshala import lab.ipynb` makes a course from Jupyter notebooks. Each code
+  cell followed by `assert` tests becomes a lesson, with the answer removed
+  from the starter code and kept as the solution. nbgrader notebooks work as
+  they are, including solution regions and hidden tests. The notebook's code
+  is never run, and an existing course gets a new module.
+- `data_files` accepts plain file names: `data_files: [sales.csv]` is short
+  for `name: sales.csv` and `path: sales.csv`.
+
 ## [0.4.3] - 2026-12-29
 
 ### Fixed

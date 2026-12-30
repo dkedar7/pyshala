@@ -102,6 +102,7 @@ nav:
       - Code lessons: lessons/code-lessons.md
       - Quiz lessons: lessons/quiz-lessons.md
       - Hints and solutions: lessons/hints-solutions.md
+      - From a Jupyter notebook: lessons/notebooks.md
       - Validating a course: lessons/validating.md
       - YAML reference: lessons/reference.md
       - Best practices: lessons/best-practices.md

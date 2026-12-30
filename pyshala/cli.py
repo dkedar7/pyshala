@@ -2,6 +2,7 @@
 
     pyshala [PATH] [options]          serve a course (default)
     pyshala new PATH                  create a starter course
+    pyshala import NOTEBOOK...        make lessons from Jupyter notebooks
     pyshala validate PATH [--check-solutions]
 """
 
@@ -14,11 +15,11 @@ from typing import Optional
 
 from .app import PyShala
 
-SUBCOMMANDS = ("new", "validate")
+SUBCOMMANDS = ("new", "import", "validate")
 # Words people try first, mapped to what PyShala calls them.
 COMMAND_ALIASES = {
     "init": "new", "create": "new", "start": None, "serve": None, "run": None,
-    "check": "validate", "lint": "validate", "test": "validate",
+    "convert": "import", "check": "validate", "lint": "validate", "test": "validate",
 }
 
 
@@ -179,17 +180,81 @@ def cmd_new(argv: list[str]) -> int:
     return 0
 
 
+def cmd_import(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="pyshala import",
+        description=(
+            "Make lessons from Jupyter notebooks. Each code cell followed by a cell of "
+            "assert tests becomes a lesson; nbgrader notebooks work as they are."
+        ),
+    )
+    parser.add_argument("notebooks", nargs="+", metavar="NOTEBOOK", help="An .ipynb file")
+    parser.add_argument(
+        "--output", "-o",
+        metavar="PATH",
+        help="Course to create or add to (default: a new folder named after the notebook)",
+    )
+    args = parser.parse_args(argv)
+
+    from .services.notebook_import import (
+        NoExercisesError, NotebookError, read_notebook, write_modules,
+    )
+    from .services.validation import validate_course
+
+    course = Path(args.output or Path(args.notebooks[0]).stem)
+    if not args.output and course.exists():
+        print(
+            f"Error: {course} already exists. Pass --output to choose the course.",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        modules = []
+        for path in args.notebooks:
+            try:
+                modules.append(read_notebook(path))
+            except NoExercisesError as e:
+                if len(args.notebooks) == 1:
+                    raise
+                print(f"Skipped {e}", file=sys.stderr)
+        if not modules:
+            raise NotebookError("nothing to import.")
+        folders = write_modules(modules, course)
+    except (NotebookError, OSError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
+    for module, folder in zip(modules, folders):
+        print(f"Created {len(module.lessons)} lesson(s) in {folder}")
+        for lesson in module.lessons:
+            print(f"  {lesson.title} ({len(lesson.data['test_cases'])} test(s))")
+        for note in module.notes:
+            print(f"  Note: {note}")
+    issues = [
+        i for i in validate_course(course)
+        if any(i.file.startswith(f"{folder.name}/") for folder in folders)
+    ]
+    if issues:
+        print("\nTo fix:")
+        _print_issues(issues, stream=sys.stdout)
+    print()
+    print("Next steps:")
+    print(f"  pyshala validate {course} --check-solutions   # run every answer against its tests")
+    print(f"  pyshala {course}                      # open it in the browser")
+    return 0
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     """Main entry point for the PyShala CLI."""
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in SUBCOMMANDS:
-        command = {"new": cmd_new, "validate": cmd_validate}[argv[0]]
+        command = {"new": cmd_new, "import": cmd_import, "validate": cmd_validate}[argv[0]]
         return command(argv[1:])
     if argv:
         hint = _mistyped_command(argv[0])
         if hint:
             print(f"Error: {hint}", file=sys.stderr)
-            print("Commands: new, validate. Run `pyshala --help` for options.", file=sys.stderr)
+            print("Commands: new, import, validate. Run `pyshala --help` for options.", file=sys.stderr)
             return 2
 
     parser = argparse.ArgumentParser(
@@ -198,6 +263,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         epilog=(
             "commands:\n"
             "  pyshala new PATH          create a starter course\n"
+            "  pyshala import NOTEBOOK   make lessons from Jupyter notebooks\n"
             "  pyshala validate PATH     check lessons for mistakes "
             "(--check-solutions runs each solution)"
         ),

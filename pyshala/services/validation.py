@@ -170,8 +170,10 @@ def validate_lesson_data(data: Any, lesson_path: Path, display: str) -> list[Iss
     else:
         for i, df in enumerate(data_files):
             loc = f"data_files[{i}]"
+            if isinstance(df, str) and df:
+                df = {"name": df, "path": df}  # short form: same name and path
             if not isinstance(df, dict):
-                c.error("Each data file needs name: and path:.", loc)
+                c.error("Each data file is a file name, or a mapping with name: and path:.", loc)
                 continue
             c.unknown_keys(df, DATA_FILE_KEYS, loc)
             if not df.get("name"):
@@ -195,7 +197,7 @@ def _listed(data: dict, key: str, c: _Collector, item: str) -> Any:
     value = data.get(key)
     if value is None or isinstance(value, list):
         return value
-    if isinstance(value, dict) or (isinstance(value, str) and key == "lessons"):
+    if isinstance(value, (dict, str)):
         c.warn(
             f"{key} should be a list. This is read as one {item}; "
             f"start it with '- ' to make that explicit.",
