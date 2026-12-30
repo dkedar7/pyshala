@@ -27,7 +27,8 @@ Or start from a complete example:
 pyshala new my-course --example algorithms
 ```
 
-Already teach from Jupyter? Turn a notebook into a course:
+Already teach from Jupyter? Turn a notebook into a course
+(new in 0.5.0):
 
 ```bash
 pyshala import lab.ipynb --output my-course

@@ -139,7 +139,7 @@ with open("sales.csv") as f:
 ```
 
 When the file sits next to the lesson under the name student code opens,
-the file name alone is enough:
+the file name alone is enough (from 0.5.0):
 
 ```yaml
 data_files: [sales.csv]

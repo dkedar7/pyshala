@@ -13,6 +13,10 @@ pyshala validate my-course --check-solutions
 pyshala my-course
 ```
 
+!!! note "New in 0.5.0"
+    Before that version is on PyPI, install from GitHub:
+    `pip install git+https://github.com/dkedar7/pyshala`
+
 Each notebook becomes a module. With `--output` pointing at an existing course,
 the modules are added to it and nothing already there changes.
 

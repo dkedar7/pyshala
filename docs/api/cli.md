@@ -50,7 +50,7 @@ quiz.
 
 ## pyshala import
 
-Make lessons from Jupyter notebooks.
+Make lessons from Jupyter notebooks. New in 0.5.0.
 
 ```bash
 pyshala import NOTEBOOK... [--output PATH]
