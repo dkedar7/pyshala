@@ -1,4 +1,20 @@
-# Roadmap
+# Objectives and roadmap
+
+PyShala should be the easiest way to run your own interactive Python course.
+
+## Objectives
+
+1. **Trustworthy.** Grading is correct, limits on student code hold, and no
+   lesson that worked before stops working after an upgrade.
+2. **Useful in ten minutes.** A teacher goes from `pip install pyshala` to a
+   student solving a lesson in ten minutes, using only the README.
+3. **Used for real courses.** People find it, teach with it, and get an answer
+   within a day when they write to us. This is how we judge the other two.
+
+It stays simple to run: no accounts, no database and no cloud service needed,
+and new dependencies are optional extras.
+
+## Roadmap
 
 What would most help someone choose PyShala and run a real course with it, in
 order. Ideas and corrections are welcome in the
