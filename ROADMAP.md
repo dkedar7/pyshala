@@ -11,8 +11,11 @@ PyShala should be the easiest way to run your own interactive Python course.
 3. **Used for real courses.** People find it, teach with it, and get an answer
    within a day when they write to us. This is how we judge the other two.
 
-It stays simple to run: no accounts, no database and no cloud service needed,
-and new dependencies are optional extras.
+It is for teachers, trainers and team leads who want to host their own course.
+
+What it won't do: require accounts, a database or a cloud service; teach
+languages other than Python; or become a full learning management system with
+enrolment, deadlines and gradebooks. New dependencies are optional extras.
 
 ## Roadmap
 
@@ -23,7 +26,8 @@ order. Ideas and corrections are welcome in the
 1. **Bring the exercises you already have.** `pyshala import` turns Jupyter and
    nbgrader notebooks into lessons. *(Done, in the next release.)*
 2. **See it before installing it.** A short recording at the top of the README:
-   from a notebook to a student solving a lesson.
+   from a notebook to a student solving a lesson. *(Done. The docs build
+   records it from the running app.)*
 3. **Know how the class is doing.** Progress lives only in each student's
    browser today. Let a student download a completion record that the teacher
    can check, with no accounts or database.

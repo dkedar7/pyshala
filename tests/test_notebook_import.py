@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from pathlib import Path
 
 import pytest
 import yaml
@@ -238,3 +239,15 @@ def test_other_folders_are_refused(tmp_path, capsys):
     assert "isn't a PyShala course" in capsys.readouterr().err
     assert main(["import", str(tmp_path / "missing.ipynb")]) == 1
     assert "can't read the file" in capsys.readouterr().err
+
+
+def test_the_demo_notebook_imports_cleanly(tmp_path, capsys):
+    """The README recording and the docs page use this notebook."""
+    notebook = Path(__file__).parent.parent / "docs" / "assets" / "demo" / "weather.ipynb"
+    course = tmp_path / "course"
+    assert main(["import", str(notebook), "-o", str(course)]) == 0
+    assert "Note:" not in capsys.readouterr().out
+    assert [lesson.id for lesson in lessons_of(course)] == [
+        "01_celsius_to_fahrenheit", "02_the_warmest_day",
+    ]
+    assert_gradable(course)

@@ -7,7 +7,9 @@ code in the browser and get instant, specific feedback from your tests.
 [![PyPI](https://img.shields.io/pypi/v/pyshala)](https://pypi.org/project/pyshala/)
 [![Python](https://img.shields.io/pypi/pyversions/pyshala)](https://pypi.org/project/pyshala/)
 
-![A PyShala lesson](https://dkedar7.github.io/pyshala/assets/screenshots/test-failure.png)
+![A Jupyter notebook is imported as a course, and a student solves one of its exercises in the browser](https://dkedar7.github.io/pyshala/assets/demo/demo.gif)
+
+*From a notebook to a graded exercise. [Try it with this notebook](https://dkedar7.github.io/pyshala/lessons/notebooks/#try-it).*
 
 **[Documentation](https://dkedar7.github.io/pyshala/)** ·
 **[Example gallery](https://dkedar7.github.io/pyshala/gallery/)** ·
