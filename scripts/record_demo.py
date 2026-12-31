@@ -10,6 +10,7 @@ what `pyshala import` printed, so the recording shows real files and output.
 import html
 import io
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -64,6 +65,7 @@ def notebook_html(path: Path) -> str:
             )
         else:
             heading, _, text = source.partition("\n")
+            text = re.sub("`(.+?)`", r"<code>\1</code>", text)
             cells.append(f'<div style="margin-left:60px"><h2>{heading.strip("# ")}</h2>{text}</div>')
     title = f'<div style="color:#64748b;font:15px monospace">{path.name}</div>'
     return PAGE.format(bg="#fff", fg="#111", body=title + "".join(cells))

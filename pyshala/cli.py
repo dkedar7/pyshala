@@ -180,6 +180,10 @@ def cmd_new(argv: list[str]) -> int:
     return 0
 
 
+def _count(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
 def cmd_import(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="pyshala import",
@@ -225,9 +229,9 @@ def cmd_import(argv: list[str]) -> int:
         return 1
 
     for module, folder in zip(modules, folders):
-        print(f"Created {len(module.lessons)} lesson(s) in {folder}")
+        print(f"Created {_count(len(module.lessons), 'lesson')} in {folder}")
         for lesson in module.lessons:
-            print(f"  {lesson.title} ({len(lesson.data['test_cases'])} test(s))")
+            print(f"  {lesson.title} ({_count(len(lesson.data['test_cases']), 'test')})")
         for note in module.notes:
             print(f"  Note: {note}")
     issues = [
@@ -239,8 +243,9 @@ def cmd_import(argv: list[str]) -> int:
         _print_issues(issues, stream=sys.stdout)
     print()
     print("Next steps:")
-    print(f"  pyshala validate {course} --check-solutions   # run every answer against its tests")
-    print(f"  pyshala {course}                      # open it in the browser")
+    check = f"pyshala validate {course} --check-solutions"
+    print(f"  {check}   # run every answer against its tests")
+    print(f"  {f'pyshala {course}'.ljust(len(check))}   # open it in the browser")
     return 0
 
 
