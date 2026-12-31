@@ -23,6 +23,18 @@ the modules are added to it and nothing already there changes.
 The importer reads the notebook as text and never runs it. The second command
 does run the answers, to prove that each one passes its tests.
 
+## Try it
+
+![A Jupyter notebook is imported as a course, and a student solves one of its exercises in the browser](../assets/demo/demo.gif)
+
+Download [weather.ipynb](../assets/demo/weather.ipynb), the notebook in this
+recording, and import it:
+
+```bash
+pyshala import weather.ipynb --output my-course
+pyshala my-course
+```
+
 ## What becomes a lesson
 
 A code cell followed by a cell of `assert` tests:
