@@ -25,7 +25,7 @@ def _help(argv, capsys) -> str:
 
 def test_documented_cli_flags_exist(capsys):
     known = set()
-    for argv in (["--help"], ["validate", "--help"], ["new", "--help"], ["import", "--help"]):
+    for argv in (["--help"], ["validate", "--help"], ["new", "--help"], ["import", "--help"], ["results", "--help"]):
         known |= set(re.findall(r"--[a-z][a-z-]*", _help(argv, capsys)))
 
     bad = []

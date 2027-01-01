@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Completion records.** Students can download a file with the work that
+  passed ("Download record" on the home page), and
+  `pyshala results my-course records/` grades it again and lists who finished
+  what, with `--csv` for a spreadsheet. No accounts or database: the work is
+  checked, not the browser's list of completed lessons.
 - `pyshala import lab.ipynb` makes a course from Jupyter notebooks. Each code
   cell followed by `assert` tests becomes a lesson, with the answer removed
   from the starter code and kept as the solution. nbgrader notebooks work as

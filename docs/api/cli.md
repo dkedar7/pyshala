@@ -1,6 +1,6 @@
 ---
 title: Command-line reference
-description: Every option of pyshala, pyshala new, pyshala import and pyshala validate.
+description: Every option of pyshala, pyshala new, pyshala import, pyshala validate and pyshala results.
 ---
 
 # Command-line reference
@@ -78,3 +78,21 @@ pyshala validate [LESSONS_PATH] [--check-solutions] [--strict]
 
 Exit status is `0` when the course is fine and `1` otherwise. See
 [Validating a course](../lessons/validating.md).
+
+## pyshala results
+
+Check the completion records students downloaded. New in 0.5.0.
+
+```bash
+pyshala results LESSONS_PATH RECORD... [--csv FILE]
+```
+
+`RECORD` is a record file or a folder of them. Each student's work is graded
+again against the course.
+
+| Option | Description |
+|---|---|
+| `--csv` | Also write a spreadsheet with one row per student and one column per lesson |
+
+Exit status is `1` if a file couldn't be read. See
+[Checking results](../results.md).

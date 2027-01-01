@@ -1,6 +1,8 @@
 """A student works through the starter course (`pyshala new`) in a real browser."""
 
+import json
 import re
+from pathlib import Path
 
 from playwright.sync_api import Page, expect
 
@@ -68,6 +70,28 @@ def test_solve_lesson_end_to_end(page: Page, base_url: str, shots):
     wait_ready(page)
     expect(page.locator("#pyshala-next")).to_be_visible()
     assert 'print("Hello, World!")' in editor_code(page)
+
+
+def test_download_completion_record(page: Page, base_url: str, shots):
+    page.goto(f"{base_url}/lesson/01_first_steps/01_hello")
+    wait_ready(page)
+    set_code(page, 'print("Hello, World!")')
+    page.locator("#pyshala-submit").click()
+    expect(page.locator("#pyshala-success")).to_be_visible()
+    # The record holds the work that passed, not later edits.
+    set_code(page, "broken =")
+    page.wait_for_timeout(1500)
+
+    page.goto(base_url)
+    page.locator("#pyshala-record").click()
+    page.locator("#pyshala-record-name").fill("Ada Lovelace")
+    page.screenshot(path=shots / "record.png")
+    with page.expect_download() as download:
+        page.locator("#pyshala-record-download").click()
+    assert download.value.suggested_filename == "ada-lovelace-record.json"
+    record = json.loads(Path(download.value.path()).read_text(encoding="utf-8"))
+    assert record["name"] == "Ada Lovelace"
+    assert record["lessons"] == {"01_first_steps/01_hello": {"code": 'print("Hello, World!")'}}
 
 
 def test_run_errors_are_readable(page: Page, base_url: str):

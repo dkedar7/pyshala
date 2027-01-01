@@ -14,9 +14,10 @@ import reflex as rx
 from pydantic import BaseModel
 
 from ..services.config_loader import get_app_config
-from ..services.grading import explain_mismatch
+from ..services.grading import answer_is_correct, explain_mismatch
 from ..services.lesson_loader import get_lesson_loader
 from ..services.local_executor import get_local_executor
+from ..services.records import build_record, record_filename
 
 # Keep browser storage bounded.
 _MAX_DRAFTS = 500
@@ -109,6 +110,8 @@ class AppState(rx.State):
     # Browser storage: survives refreshes and restarts, no accounts needed.
     progress_store: str = rx.LocalStorage("[]", name="pyshala_progress", sync=True)
     drafts_store: str = rx.LocalStorage("{}", name="pyshala_drafts")
+    # The latest passing work per lesson, for the completion record.
+    submissions_store: str = rx.LocalStorage("{}", name="pyshala_submissions")
     theme_store: str = rx.LocalStorage("", name="pyshala_theme", sync=True)
 
     # Module list for home page
@@ -200,7 +203,10 @@ class AppState(rx.State):
     def dark_mode(self) -> bool:
         return self.theme_store == "dark"
 
-    def _mark_completed(self, full_id: str) -> None:
+    def _mark_completed(self, full_id: str, work: dict) -> None:
+        submissions = _loads(self.submissions_store, {})
+        submissions[full_id] = work
+        self.submissions_store = json.dumps(submissions)
         done = self.completed_lessons
         if full_id not in done:
             self.progress_store = json.dumps(done + [full_id])
@@ -227,7 +233,21 @@ class AppState(rx.State):
         """Forget completed lessons and saved code in this browser."""
         self.progress_store = "[]"
         self.drafts_store = "{}"
+        self.submissions_store = "{}"
         self.load_modules()
+
+    def download_record(self, form: dict):
+        """Give the student a file with their passing work, for their teacher."""
+        name = str(form.get("name", ""))
+        course = {f"{m.id}/{i}" for m in self.modules for i in m.lesson_ids}
+        record = build_record(
+            name=name,
+            course=self.app_title,
+            completed=[i for i in self.completed_lessons if i in course],
+            submissions=_loads(self.submissions_store, {}),
+            drafts=self._drafts(),
+        )
+        return rx.download(data=record, filename=record_filename(name))
 
     # ------------------------------------------------------------------
     # Loading
@@ -519,11 +539,7 @@ class AppState(rx.State):
         reveal_answers = get_app_config().show_solutions != "never"
         for question in lesson.questions:
             user_answer = self.quiz_responses.get(question.id, [])
-            if question.type == "mcq":
-                is_correct = set(user_answer) == set(question.correct)
-            else:
-                user_text = " ".join(user_answer[0].split()).casefold() if user_answer else ""
-                is_correct = user_text in [" ".join(a.split()).casefold() for a in question.correct]
+            is_correct = answer_is_correct(question, user_answer)
             if is_correct:
                 correct_count += 1
             results[question.id] = QuestionResultInfo(
@@ -539,7 +555,10 @@ class AppState(rx.State):
         self.quiz_total_count = len(lesson.questions)
         self.quiz_all_correct = correct_count == len(lesson.questions)
         if self.quiz_all_correct:
-            self._mark_completed(f"{self.current_module_id}/{self.current_lesson_id}")
+            self._mark_completed(
+                f"{self.current_module_id}/{self.current_lesson_id}",
+                {"answers": dict(self.quiz_responses)},
+            )
 
     def reset_quiz(self) -> None:
         """Reset quiz state for retry."""
@@ -653,7 +672,7 @@ class AppState(rx.State):
                 self.tests_passed_count = results.passed_count
                 self.tests_total_count = results.total_tests
                 if results.all_passed and module_id and lesson_id:
-                    self._mark_completed(f"{module_id}/{lesson_id}")
+                    self._mark_completed(f"{module_id}/{lesson_id}", {"code": code})
                 else:
                     self.failed_attempts = self.failed_attempts + 1
                 self.is_running = False

@@ -4,6 +4,7 @@
     pyshala new PATH                  create a starter course
     pyshala import NOTEBOOK...        make lessons from Jupyter notebooks
     pyshala validate PATH [--check-solutions]
+    pyshala results PATH RECORD...    check students' completion records
 """
 
 import argparse
@@ -15,11 +16,12 @@ from typing import Optional
 
 from .app import PyShala
 
-SUBCOMMANDS = ("new", "import", "validate")
+SUBCOMMANDS = ("new", "import", "validate", "results")
 # Words people try first, mapped to what PyShala calls them.
 COMMAND_ALIASES = {
     "init": "new", "create": "new", "start": None, "serve": None, "run": None,
     "convert": "import", "check": "validate", "lint": "validate", "test": "validate",
+    "grade": "results", "report": "results", "progress": "results",
 }
 
 
@@ -249,17 +251,79 @@ def cmd_import(argv: list[str]) -> int:
     return 0
 
 
+def cmd_results(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="pyshala results",
+        description=(
+            "Check the completion records students downloaded: their work is graded "
+            "again against your course."
+        ),
+    )
+    parser.add_argument("lessons_path", help="The course the students took")
+    parser.add_argument(
+        "records", nargs="+", metavar="RECORD", help="A record file, or a folder of them"
+    )
+    parser.add_argument("--csv", metavar="FILE", help="Also write a spreadsheet with every lesson")
+    args = parser.parse_args(argv)
+
+    from .services.lesson_loader import LessonLoader
+    from .services.records import (
+        PASSED, RecordError, find_records, grade_records, read_record, write_csv,
+    )
+
+    if not Path(args.lessons_path).is_dir():
+        print(f"Error: course folder not found: {args.lessons_path}", file=sys.stderr)
+        return 1
+    modules = LessonLoader(args.lessons_path).load_all()
+    total = sum(len(m.lessons) for m in modules)
+    if not total:
+        print(f"Error: no lessons in {args.lessons_path}", file=sys.stderr)
+        return 1
+
+    records, skipped = [], 0
+    for path in find_records(args.records):
+        try:
+            records.append((path, read_record(path)))
+        except RecordError as e:
+            skipped += 1
+            print(f"Skipped {path}: {e}", file=sys.stderr)
+    if not records:
+        print("Error: no records to check.", file=sys.stderr)
+        return 1
+
+    results = sorted(asyncio.run(grade_records(records, modules)), key=lambda r: r.name.casefold())
+    width = max(len(r.name) for r in results)
+    for r in results:
+        print(f"{r.name.ljust(width)}  {r.passed} of {total} lessons  ({r.file})")
+        for lesson_id, status in sorted(r.statuses.items()):
+            if status != PASSED:
+                print(f"    {lesson_id}: {r.details.get(lesson_id) or status}")
+        if r.unknown:
+            print(f"    Not in this course: {', '.join(sorted(r.unknown))}")
+    if args.csv:
+        try:
+            write_csv(Path(args.csv), results, modules)
+        except OSError as e:
+            print(f"Error: can't write {args.csv} ({e.strerror or e})", file=sys.stderr)
+            return 1
+        print(f"Wrote {args.csv}")
+    return 1 if skipped else 0
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     """Main entry point for the PyShala CLI."""
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in SUBCOMMANDS:
-        command = {"new": cmd_new, "import": cmd_import, "validate": cmd_validate}[argv[0]]
+        command = {
+            "new": cmd_new, "import": cmd_import, "validate": cmd_validate,
+            "results": cmd_results,
+        }[argv[0]]
         return command(argv[1:])
     if argv:
         hint = _mistyped_command(argv[0])
         if hint:
             print(f"Error: {hint}", file=sys.stderr)
-            print("Commands: new, import, validate. Run `pyshala --help` for options.", file=sys.stderr)
+            print("Commands: new, import, validate, results. Run `pyshala --help` for options.", file=sys.stderr)
             return 2
 
     parser = argparse.ArgumentParser(
@@ -270,7 +334,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             "  pyshala new PATH          create a starter course\n"
             "  pyshala import NOTEBOOK   make lessons from Jupyter notebooks\n"
             "  pyshala validate PATH     check lessons for mistakes "
-            "(--check-solutions runs each solution)"
+            "(--check-solutions runs each solution)\n"
+            "  pyshala results PATH FILE check students' completion records"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
