@@ -10,6 +10,7 @@ pyshala new my-course        # starter course
 pyshala import lab.ipynb --output my-course   # lessons from a Jupyter/nbgrader notebook
 pyshala my-course            # serve it at http://localhost:3000
 pyshala validate my-course --check-solutions --strict
+pyshala results my-course records/ --csv results.csv   # check the records students download
 ```
 
 Students on other machines: `pyshala my-course --api-url http://<this-machine>:8000`.

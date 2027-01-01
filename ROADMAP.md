@@ -28,9 +28,9 @@ order. Ideas and corrections are welcome in the
 2. **See it before installing it.** A short recording at the top of the README:
    from a notebook to a student solving a lesson. *(Done. The docs build
    records it from the running app.)*
-3. **Know how the class is doing.** Progress lives only in each student's
-   browser today. Let a student download a completion record that the teacher
-   can check, with no accounts or database.
+3. **Know how the class is doing.** Students download a record of the work that
+   passed, and `pyshala results` checks it again for the teacher, with no
+   accounts or database. *(Done, in the next release.)*
 4. **Work without the internet.** The code editor loads from a CDN. Serve it
    from PyShala, so classrooms with poor or blocked internet can use it.
 5. **An honest comparison.** A docs page on when to use PyShala, nbgrader,

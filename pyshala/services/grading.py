@@ -42,6 +42,14 @@ def outputs_match(
     return a == e
 
 
+def answer_is_correct(question, answer: list[str]) -> bool:
+    """Grade one quiz answer: option ids, or the text a student typed."""
+    if question.type == "mcq":
+        return set(answer) == set(question.correct)
+    typed = " ".join(answer[0].split()).casefold() if answer else ""
+    return typed in [" ".join(a.split()).casefold() for a in question.correct]
+
+
 def with_check(source_code: str, check: str) -> str:
     """Append a lesson's check code to the student's code."""
     if not check:

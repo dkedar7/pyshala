@@ -170,6 +170,48 @@ def course_issues_banner() -> rx.Component:
     )
 
 
+def record_dialog() -> rx.Component:
+    """Ask for a name, then download the completion record."""
+    return rx.dialog.root(
+        rx.dialog.trigger(
+            rx.button("Download record", variant="ghost", size="1", id="pyshala-record"),
+        ),
+        rx.dialog.content(
+            rx.dialog.title("Download your completion record"),
+            rx.dialog.description(
+                "A file with the lessons you've completed and the answers that passed. "
+                "Send it to your teacher, who can check it.",
+                size="2",
+            ),
+            rx.form(
+                rx.vstack(
+                    rx.text("Your name", as_="label", html_for="pyshala-record-name", size="2"),
+                    rx.input(
+                        id="pyshala-record-name",
+                        name="name",
+                        required=True,
+                        max_length=100,
+                        width="100%",
+                    ),
+                    rx.hstack(
+                        rx.dialog.close(
+                            rx.button("Cancel", type="button", variant="soft", color_scheme="gray"),
+                        ),
+                        rx.button("Download", type="submit", id="pyshala-record-download"),
+                        spacing="3",
+                        justify="end",
+                        width="100%",
+                    ),
+                    spacing="3",
+                    margin_top="1rem",
+                ),
+                on_submit=AppState.download_record,
+            ),
+            max_width="440px",
+        ),
+    )
+
+
 def progress_summary() -> rx.Component:
     return rx.cond(
         AppState.total_completed > 0,
@@ -183,6 +225,7 @@ def progress_summary() -> rx.Component:
                 font_size="0.85rem",
                 color=rx.cond(AppState.dark_mode, "#9ca3af", "#6b7280"),
             ),
+            record_dialog(),
             rx.alert_dialog.root(
                 rx.alert_dialog.trigger(
                     rx.button("Reset progress", variant="ghost", color_scheme="gray", size="1"),
@@ -190,7 +233,7 @@ def progress_summary() -> rx.Component:
                 rx.alert_dialog.content(
                     rx.alert_dialog.title("Reset your progress?"),
                     rx.alert_dialog.description(
-                        "This forgets completed lessons and saved code in this browser. It can't be undone.",
+                        "This forgets completed lessons and saved code in this browser. Download your record first if your teacher needs it. It can't be undone.",
                         size="2",
                     ),
                     rx.hstack(

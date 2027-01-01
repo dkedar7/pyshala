@@ -46,7 +46,8 @@ When every test passes, the next lesson unlocks.
 
 Completed lessons, the code in each lesson, and the light/dark choice are
 kept in the browser, so a refresh, a closed tab or a restarted server loses
-nothing. No sign-up needed. (It also means progress stays in that browser.)
+nothing. No sign-up needed. It also means progress stays in that browser, so
+students hand in a [completion record](results.md) when you need to see it.
 
 ## Keyboard shortcuts
 

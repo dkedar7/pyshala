@@ -107,6 +107,7 @@ nav:
       - YAML reference: lessons/reference.md
       - Best practices: lessons/best-practices.md
   - What students see: student-experience.md
+  - Checking results: results.md
   - Deployment:
       - Docker: deployment/docker.md
       - Cloud: deployment/cloud.md

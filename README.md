@@ -76,6 +76,9 @@ test_cases:
 - Tests on printed output (`exact`, `contains`, `regex`, ignoring case or
   whitespace) or **`check:` assertions** that call the student's functions
 - Hidden tests, data files, per-lesson time limits, quizzes
+- `pyshala results` checks the completion records students hand in, without
+  accounts (new in 0.5.0;
+  [how it works](https://dkedar7.github.io/pyshala/results/))
 - `pyshala validate --check-solutions` finds mistakes and proves every lesson
   is solvable; lessons reload as you save
 
