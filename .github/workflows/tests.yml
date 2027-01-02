@@ -215,7 +215,9 @@ jobs:
           docker run -d --name offline --network no-internet --ip 172.30.0.10 \
             -e PUBLIC_URL=http://172.30.0.10:8080 \
             -v "$PWD/pyshala/templates/starter:/lessons:ro" pyshala:test
-          ! docker exec offline curl -s -m 5 -o /dev/null https://pypi.org
+          if docker exec offline curl -s -m 5 -o /dev/null https://pypi.org; then
+            echo "This network can reach the internet, so the test proves nothing"; exit 1
+          fi
           for i in $(seq 1 90); do
             curl -sf http://172.30.0.10:8080/ping > /dev/null && curl -sf http://172.30.0.10:8080/ > /dev/null && break
             sleep 2
