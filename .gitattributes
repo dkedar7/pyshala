@@ -1,2 +1,4 @@
 *.sh text eol=lf
 Caddyfile text eol=lf
+# Third-party files, kept byte for byte (scripts/vendor_monaco.py)
+assets/monaco/** -text linguist-vendored

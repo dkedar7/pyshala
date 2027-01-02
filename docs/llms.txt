@@ -13,6 +13,8 @@ pyshala validate my-course --check-solutions --strict
 pyshala results my-course records/ --csv results.csv   # check the records students download
 ```
 
+Works without the internet after the first start (the Docker image: from the start).
+
 Students on other machines: `pyshala my-course --api-url http://<this-machine>:8000`.
 Docker (one port): `docker run -p 8080:8080 -v "$PWD/my-course:/lessons:ro" -e PUBLIC_URL=http://localhost:8080 pyshala`.
 

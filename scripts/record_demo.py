@@ -103,7 +103,7 @@ def main(notebook: str, import_output: str, base_url: str, out: str) -> None:
         page.goto(f"{base_url}/lesson/01_weather/01_celsius_to_fahrenheit")
         page.wait_for_load_state("networkidle")
         expect(page.locator("#pyshala-submit")).to_be_enabled()
-        page.wait_for_function("() => window.monaco && window.monaco.editor.getModels().length > 0")
+        page.locator(".monaco-editor .view-line").first.wait_for()  # visible once it reports edits
 
         def edit(old: str, new: str) -> None:
             page.evaluate(

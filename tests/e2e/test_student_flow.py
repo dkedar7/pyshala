@@ -13,13 +13,13 @@ def wait_ready(page: Page) -> None:
 
 
 def set_code(page: Page, code: str) -> None:
-    page.wait_for_function("() => window.monaco && window.monaco.editor.getModels().length > 0")
+    page.locator(".monaco-editor .view-line").first.wait_for()  # visible once it reports edits
     page.evaluate("(c) => window.monaco.editor.getModels()[0].setValue(c)", code)
     page.wait_for_timeout(300)
 
 
 def editor_code(page: Page) -> str:
-    page.wait_for_function("() => window.monaco && window.monaco.editor.getModels().length > 0")
+    page.locator(".monaco-editor .view-line").first.wait_for()  # visible once it reports edits
     return page.evaluate("() => window.monaco.editor.getModels()[0].getValue()")
 
 
@@ -92,6 +92,24 @@ def test_download_completion_record(page: Page, base_url: str, shots):
     record = json.loads(Path(download.value.path()).read_text(encoding="utf-8"))
     assert record["name"] == "Ada Lovelace"
     assert record["lessons"] == {"01_first_steps/01_hello": {"code": 'print("Hello, World!")'}}
+
+
+def test_editor_works_without_the_internet(page: Page, base_url: str):
+    """Every request stays on our server (the context fixture blocks the rest),
+    and the trimmed Monaco copy still has highlighting and its worker."""
+    problems: list[str] = []
+    page.on("console", lambda m: problems.append(m.text) if "worker" in m.text.lower() else None)
+    page.on("response", lambda r: problems.append(f"{r.status} {r.url}") if r.status >= 400 else None)
+    with page.expect_worker(), page.expect_request(lambda r: "/monaco/vs/loader.js" in r.url):
+        page.goto(f"{base_url}/lesson/01_first_steps/01_hello")
+        wait_ready(page)
+        set_code(page, "def greet(name):\n    return 'Hello'  # a comment\n")
+    colours = "() => new Set([...document.querySelectorAll('.view-line span span')].map(e => getComputedStyle(e).color)).size"
+    page.wait_for_function(f"() => ({colours})() >= 3")
+    page.locator(".monaco-editor").first.click()
+    page.keyboard.press("Control+F")
+    expect(page.locator(".find-widget.visible")).to_be_visible()
+    assert not problems, problems
 
 
 def test_run_errors_are_readable(page: Page, base_url: str):

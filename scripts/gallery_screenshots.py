@@ -51,7 +51,7 @@ def main(name: str, base_url: str, out_dir: str) -> None:
         page.wait_for_load_state("networkidle")
         expect(page.locator("#pyshala-submit, #pyshala-quiz-submit").first).to_be_enabled()
         if lesson.lesson_type == "code":
-            page.wait_for_function("() => window.monaco && window.monaco.editor.getModels().length > 0")
+            page.locator(".monaco-editor .view-line").first.wait_for()  # visible once it reports edits
             page.evaluate("(c) => window.monaco.editor.getModels()[0].setValue(c)", lesson.solution)
             page.wait_for_timeout(300)
             page.locator("#pyshala-submit").click()

@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from the starter code and kept as the solution. nbgrader notebooks work as
   they are, including solution regions and hidden tests. The notebook's code
   is never run, and an existing course gets a new module.
+- **The code editor works without the internet.** PyShala now serves the
+  Monaco editor itself. It used to load from a public CDN, so students on a
+  network that blocks it, or with no internet, had no editor. Only the
+  computer that runs PyShala needs the internet, and only for the install
+  and first start; the Docker image doesn't need it at all.
 - `data_files` accepts plain file names: `data_files: [sales.csv]` is short
   for `name: sales.csv` and `path: sales.csv`.
 

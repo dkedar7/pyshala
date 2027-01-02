@@ -1,9 +1,34 @@
 """Code editor component using Monaco editor."""
 
+import json
+
 import reflex as rx
-from reflex_monaco import monaco
+from reflex.config import get_config
+from reflex_monaco.monaco import MonacoEditor
 
 from ..state.app_state import AppState
+
+# Where the web front end serves assets/monaco/vs (see scripts/vendor_monaco.py).
+MONACO_PATH = "/monaco/vs"
+
+
+class LocalMonacoEditor(MonacoEditor):
+    """The Monaco editor, loaded from PyShala instead of a public CDN.
+
+    Classrooms with no internet, or with the CDN blocked, get a working editor.
+    """
+
+    def add_imports(self) -> dict:
+        """Import the loader that decides where Monaco comes from."""
+        return {self.library: ["loader"]}
+
+    def add_custom_code(self) -> list[str]:
+        """Point the loader at our copy before any editor mounts."""
+        path = get_config().prepend_frontend_path(MONACO_PATH)
+        return [f"loader.config({{ paths: {{ vs: {json.dumps(path)} }} }});"]
+
+
+monaco = LocalMonacoEditor.create
 
 
 def code_editor(

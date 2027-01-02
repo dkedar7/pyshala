@@ -35,6 +35,17 @@ docker run -p 8080:8080 --pids-limit 512 -v "$PWD/my-course:/lessons:ro" \
 
 Behind HTTPS, use the public URL, e.g. `-e PUBLIC_URL=https://python.example.edu`.
 
+## Without the internet
+
+The image holds everything it needs, so it runs on a network with no internet
+access (new in 0.5.0; before that, browsers fetched the code editor from a
+public CDN). To move it to a computer that can't download it:
+
+```bash
+docker save ghcr.io/dkedar7/pyshala -o pyshala.tar   # with internet
+docker load -i pyshala.tar                           # in the classroom
+```
+
 ## Options
 
 Anything after the image name is passed to `pyshala`:
