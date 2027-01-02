@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `data_files` accepts plain file names: `data_files: [sales.csv]` is short
   for `name: sales.csv` and `path: sales.csv`.
 
+### Fixed
+- In the Docker image, the browser's request for a session cookie
+  (`/_reflex/session`) went to the web front end and was refused with a 400.
+  It now reaches the backend. Lessons worked before and still do.
+
 ## [0.4.3] - 2026-12-29
 
 ### Fixed
