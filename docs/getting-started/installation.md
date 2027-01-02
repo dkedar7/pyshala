@@ -41,6 +41,19 @@ packages, which needs an internet connection and takes a minute or two.
 Later starts reuse that setup (kept in `~/.pyshala/app`; set `PYSHALA_HOME`
 to move it) and take a few seconds.
 
+### Without the internet
+
+After that first start, nothing needs the internet: not the server, and not
+the students' browsers, which load everything, including the code editor,
+from PyShala (the editor is new in 0.5.0; it used to come from a public CDN).
+For a classroom without internet, start PyShala once at home or on another
+network, then bring the computer in. Start it again after upgrading PyShala,
+too. The [Docker image](../deployment/docker.md#without-the-internet) is ready
+without that first start.
+
+Images and links that your own lessons point to on other sites still need
+the internet.
+
 ## Which Python runs student code?
 
 By default, student code runs with the same Python interpreter as PyShala,

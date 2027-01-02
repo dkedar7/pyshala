@@ -84,6 +84,8 @@ test_cases:
 
 **For hosting**
 - One command locally; one container for servers (single port, non-root)
+- Runs in a classroom without internet: nothing loads from a CDN (new in
+  0.5.0; [how](https://dkedar7.github.io/pyshala/getting-started/installation/#without-the-internet))
 - Student code runs in a separate process with time, memory and output
   limits (and a process cap on Windows, or via the container on Linux), and hidden tests never reach the browser. See
   [Security](https://dkedar7.github.io/pyshala/deployment/security/) for

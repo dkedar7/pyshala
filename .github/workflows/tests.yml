@@ -206,6 +206,25 @@ jobs:
           "$RUNNER_TEMP/e2e/bin/playwright" install --with-deps chromium
           "$RUNNER_TEMP/e2e/bin/pytest" tests/e2e -v -p no:cacheprovider -o addopts="" -c /dev/null --rootdir tests/e2e
 
+      # A classroom server with no internet: an internal Docker network has no
+      # way out, for the container or for anything it starts.
+      - name: Start and solve a lesson with no internet at all
+        run: |
+          docker stop pyshala
+          docker network create --internal --subnet 172.30.0.0/24 no-internet
+          docker run -d --name offline --network no-internet --ip 172.30.0.10 \
+            -e PUBLIC_URL=http://172.30.0.10:8080 \
+            -v "$PWD/pyshala/templates/starter:/lessons:ro" pyshala:test
+          if docker exec offline curl -s -m 5 -o /dev/null https://pypi.org; then
+            echo "This network can reach the internet, so the test proves nothing"; exit 1
+          fi
+          for i in $(seq 1 90); do
+            curl -sf http://172.30.0.10:8080/ping > /dev/null && curl -sf http://172.30.0.10:8080/ > /dev/null && break
+            sleep 2
+          done
+          PYSHALA_E2E_URL=http://172.30.0.10:8080 "$RUNNER_TEMP/e2e/bin/pytest" tests/e2e -v -p no:cacheprovider -o addopts="" -c /dev/null --rootdir tests/e2e -k "internet or end_to_end" \
+            || { docker logs offline; exit 1; }
+
       - name: Container log
         if: always()
         run: docker logs pyshala || true

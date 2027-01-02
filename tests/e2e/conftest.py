@@ -9,6 +9,7 @@ Screenshots are written to tests/e2e/screenshots (used by the docs gallery).
 
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -41,9 +42,20 @@ def browser():
 
 @pytest.fixture
 def context(browser):
+    """A browser that can reach PyShala and nothing else, as in a classroom
+    without internet. Any attempt to load something from elsewhere fails the test."""
     ctx = browser.new_context(viewport={"width": 1366, "height": 860}, device_scale_factor=2)
+    server = urlsplit(BASE_URL).hostname
+    outside: list[str] = []
+
+    def block(route):
+        outside.append(route.request.url)
+        route.abort()
+
+    ctx.route(lambda url: url.startswith("http") and urlsplit(url).hostname != server, block)
     yield ctx
     ctx.close()
+    assert not outside, f"The page needs the internet: {outside}"
 
 
 @pytest.fixture

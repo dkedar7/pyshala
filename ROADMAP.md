@@ -31,8 +31,9 @@ order. Ideas and corrections are welcome in the
 3. **Know how the class is doing.** Students download a record of the work that
    passed, and `pyshala results` checks it again for the teacher, with no
    accounts or database. *(Done, in the next release.)*
-4. **Work without the internet.** The code editor loads from a CDN. Serve it
-   from PyShala, so classrooms with poor or blocked internet can use it.
+4. **Work without the internet.** PyShala serves the code editor itself instead
+   of loading it from a CDN, so classrooms with poor or blocked internet can
+   use it. *(Done, in the next release. The tests run with no internet.)*
 5. **An honest comparison.** A docs page on when to use PyShala, nbgrader,
    JupyterHub, or a hosted platform, including when PyShala is the wrong choice.
 6. **A complete course to teach from.** A free beginner course of about 20
